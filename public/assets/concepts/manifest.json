@@ -1,0 +1,586 @@
+{
+  "project": "Song's Kung Fu Portal",
+  "total": 57,
+  "categories": {
+    "aliens": 20,
+    "heroes": 8,
+    "studio": 17,
+    "weapons": 12
+  },
+  "sources": {
+    "ai_concept": 30,
+    "procedural_3d_render": 27
+  },
+  "items": [
+    {
+      "id": "alien_boss",
+      "title": "Commander Xing-Ba",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "星霸首领",
+      "pinyin": "Xīngbà shǒulǐng",
+      "file": "assets/concepts/alien_boss.png",
+      "size_kb": 630.2
+    },
+    {
+      "id": "alien_bruiser",
+      "title": "Violet Dojo Bruiser",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "紫拳霸",
+      "pinyin": "zǐquánbà",
+      "file": "assets/concepts/alien_bruiser.png",
+      "size_kb": 776.7
+    },
+    {
+      "id": "alien_cyber_mantis",
+      "title": "Cyber Mantis",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "螳螂怪",
+      "pinyin": "tánglángguài",
+      "file": "assets/concepts/alien_cyber_mantis.png",
+      "size_kb": 26.9
+    },
+    {
+      "id": "alien_emperor_overlord",
+      "title": "Emperor Overlord",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "星帝",
+      "pinyin": "xīngdì",
+      "file": "assets/concepts/alien_emperor_overlord.png",
+      "size_kb": 29.0
+    },
+    {
+      "id": "alien_foe",
+      "title": "Emerald Saucer Scout",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "外星人",
+      "pinyin": "wàixīngrén",
+      "file": "assets/concepts/alien_foe.png",
+      "size_kb": 590.7
+    },
+    {
+      "id": "alien_gravity_drummer",
+      "title": "Gravity Drummer",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "鼓手怪",
+      "pinyin": "gǔshǒuguài",
+      "file": "assets/concepts/alien_gravity_drummer.png",
+      "size_kb": 27.3
+    },
+    {
+      "id": "alien_hover_imp",
+      "title": "Nebula Hover-Imp",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "小飞怪",
+      "pinyin": "xiǎofēiguài",
+      "file": "assets/concepts/alien_hover_imp.png",
+      "size_kb": 658.1
+    },
+    {
+      "id": "alien_jade_golem",
+      "title": "Jade Golem",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "玉石人",
+      "pinyin": "yùshírén",
+      "file": "assets/concepts/alien_jade_golem.png",
+      "size_kb": 25.5
+    },
+    {
+      "id": "alien_laser_archer",
+      "title": "Laser Archer",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "光箭手",
+      "pinyin": "guāngjiànshǒu",
+      "file": "assets/concepts/alien_laser_archer.png",
+      "size_kb": 32.2
+    },
+    {
+      "id": "alien_mirror_mimic",
+      "title": "Mirror Mimic",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "镜魔",
+      "pinyin": "jìngmó",
+      "file": "assets/concepts/alien_mirror_mimic.png",
+      "size_kb": 25.3
+    },
+    {
+      "id": "alien_nebula_ninja",
+      "title": "Nebula Ninja",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "星忍",
+      "pinyin": "xīngrěn",
+      "file": "assets/concepts/alien_nebula_ninja.png",
+      "size_kb": 25.5
+    },
+    {
+      "id": "alien_plasma_orb_drone",
+      "title": "Plasma Orb Drone",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "光球机",
+      "pinyin": "guāngqiújī",
+      "file": "assets/concepts/alien_plasma_orb_drone.png",
+      "size_kb": 830.8
+    },
+    {
+      "id": "alien_saucer_scout_cyan",
+      "title": "Cyan Saucer Scout",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "碟兵",
+      "pinyin": "diébīng",
+      "file": "assets/concepts/alien_saucer_scout_cyan.png",
+      "size_kb": 574.8
+    },
+    {
+      "id": "alien_shield_crab",
+      "title": "Hex-Shield Crab",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "盾蟹怪",
+      "pinyin": "dùnxièguài",
+      "file": "assets/concepts/alien_shield_crab.png",
+      "size_kb": 33.8
+    },
+    {
+      "id": "alien_vortex_serpent",
+      "title": "Vortex Serpent",
+      "category": "aliens",
+      "source": "procedural_3d_render",
+      "hanzi": "旋涡龙",
+      "pinyin": "xuánwōlóng",
+      "file": "assets/concepts/alien_vortex_serpent.png",
+      "size_kb": 63.4
+    },
+    {
+      "id": "companion_hugo_student",
+      "title": "Hugo Companion Rig",
+      "category": "heroes",
+      "source": "ai_concept",
+      "hanzi": "弟子",
+      "pinyin": "dìzǐ",
+      "file": "assets/concepts/companion_hugo_student.png",
+      "size_kb": 432.4
+    },
+    {
+      "id": "foe_bronze_automaton",
+      "title": "Bronze Automaton",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "铜人",
+      "pinyin": "tóngrén",
+      "file": "assets/concepts/foe_bronze_automaton.png",
+      "size_kb": 860.7
+    },
+    {
+      "id": "foe_ink_shadow_monk",
+      "title": "Ink Shadow Monk",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "墨僧",
+      "pinyin": "mòsēng",
+      "file": "assets/concepts/foe_ink_shadow_monk.png",
+      "size_kb": 556.8
+    },
+    {
+      "id": "foe_lion_dance_spirit",
+      "title": "Lion Dance Spirit",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "舞狮灵",
+      "pinyin": "wǔshīlíng",
+      "file": "assets/concepts/foe_lion_dance_spirit.png",
+      "size_kb": 719.9
+    },
+    {
+      "id": "foe_possessed_bag",
+      "title": "Possessed Heavy Bag",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "魔沙袋",
+      "pinyin": "móshādài",
+      "file": "assets/concepts/foe_possessed_bag.png",
+      "size_kb": 445.2
+    },
+    {
+      "id": "foe_terracotta_warrior",
+      "title": "Terracotta Warrior",
+      "category": "aliens",
+      "source": "ai_concept",
+      "hanzi": "兵马俑",
+      "pinyin": "bīngmǎyǒng",
+      "file": "assets/concepts/foe_terracotta_warrior.png",
+      "size_kb": 790.2
+    },
+    {
+      "id": "hero_alma_fan_stance",
+      "title": "Alma (Crimson Sash)",
+      "category": "heroes",
+      "source": "ai_concept",
+      "hanzi": "艾玛",
+      "pinyin": "Àimǎ",
+      "file": "assets/concepts/hero_alma_fan_stance.png",
+      "size_kb": 519.1
+    },
+    {
+      "id": "hero_crimson_armor_valentine",
+      "title": "Valentine — Crimson Armor",
+      "category": "heroes",
+      "source": "procedural_3d_render",
+      "hanzi": "赤甲",
+      "pinyin": "chìjiǎ",
+      "file": "assets/concepts/hero_crimson_armor_valentine.png",
+      "size_kb": 32.2
+    },
+    {
+      "id": "hero_hugo_sash",
+      "title": "Hugo (Blue Sash)",
+      "category": "heroes",
+      "source": "ai_concept",
+      "hanzi": "雨果",
+      "pinyin": "Yǔguǒ",
+      "file": "assets/concepts/hero_hugo_sash.png",
+      "size_kb": 453.6
+    },
+    {
+      "id": "hero_jade_robe_alma",
+      "title": "Alma — Jade Robe",
+      "category": "heroes",
+      "source": "procedural_3d_render",
+      "hanzi": "玉袍",
+      "pinyin": "yùpáo",
+      "file": "assets/concepts/hero_jade_robe_alma.png",
+      "size_kb": 32.6
+    },
+    {
+      "id": "hero_lion_armor_hugo",
+      "title": "Hugo — Lion Armor",
+      "category": "heroes",
+      "source": "ai_concept",
+      "hanzi": "狮甲",
+      "pinyin": "shījiǎ",
+      "file": "assets/concepts/hero_lion_armor_hugo.png",
+      "size_kb": 545.2
+    },
+    {
+      "id": "hero_valentine_staff_stance",
+      "title": "Valentine (Emerald Sash)",
+      "category": "heroes",
+      "source": "ai_concept",
+      "hanzi": "瓦伦丁",
+      "pinyin": "Wǎlúndīng",
+      "file": "assets/concepts/hero_valentine_staff_stance.png",
+      "size_kb": 474.7
+    },
+    {
+      "id": "master_song_coach",
+      "title": "Master Song",
+      "category": "heroes",
+      "source": "ai_concept",
+      "hanzi": "师父",
+      "pinyin": "shīfu",
+      "file": "assets/concepts/master_song_coach.png",
+      "size_kb": 394.4
+    },
+    {
+      "id": "pickup_jade_tea_cup",
+      "title": "Jade Tea Pickup",
+      "category": "studio",
+      "source": "procedural_3d_render",
+      "hanzi": "茶",
+      "pinyin": "chá",
+      "file": "assets/concepts/pickup_jade_tea_cup.png",
+      "size_kb": 20.7
+    },
+    {
+      "id": "pickup_mandarin_qi_scroll",
+      "title": "Mandarin Qi Scroll",
+      "category": "studio",
+      "source": "procedural_3d_render",
+      "hanzi": "气卷轴",
+      "pinyin": "qìjuànzhóu",
+      "file": "assets/concepts/pickup_mandarin_qi_scroll.png",
+      "size_kb": 17.3
+    },
+    {
+      "id": "pickup_red_envelope",
+      "title": "Red Envelope Pickup",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "红包",
+      "pinyin": "hóngbāo",
+      "file": "assets/concepts/pickup_red_envelope.png",
+      "size_kb": 937.5
+    },
+    {
+      "id": "prop_blue_crash_mats_stack",
+      "title": "Blue Crash Mats",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "护垫",
+      "pinyin": "hùdiàn",
+      "file": "assets/concepts/prop_blue_crash_mats_stack.png",
+      "size_kb": 686.9
+    },
+    {
+      "id": "prop_crimson_lion_drum",
+      "title": "Crimson Lion Drum",
+      "category": "studio",
+      "source": "procedural_3d_render",
+      "hanzi": "战鼓",
+      "pinyin": "zhàngǔ",
+      "file": "assets/concepts/prop_crimson_lion_drum.png",
+      "size_kb": 20.6
+    },
+    {
+      "id": "prop_framed_wushu_certificates",
+      "title": "Wushu Certificates",
+      "category": "studio",
+      "source": "procedural_3d_render",
+      "hanzi": "证书",
+      "pinyin": "zhèngshū",
+      "file": "assets/concepts/prop_framed_wushu_certificates.png",
+      "size_kb": 7.4
+    },
+    {
+      "id": "prop_mirror_portal_frame",
+      "title": "Mirror Portal Frame",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "镜门框",
+      "pinyin": "jìngménkuàng",
+      "file": "assets/concepts/prop_mirror_portal_frame.png",
+      "size_kb": 668.8
+    },
+    {
+      "id": "prop_numbered_mirror_wall",
+      "title": "Mirror Wall #8",
+      "category": "studio",
+      "source": "procedural_3d_render",
+      "hanzi": "八号镜",
+      "pinyin": "bāhàojìng",
+      "file": "assets/concepts/prop_numbered_mirror_wall.png",
+      "size_kb": 6.0
+    },
+    {
+      "id": "prop_pine_breaking_boards",
+      "title": "Pine Breaking Boards",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "木板",
+      "pinyin": "mùbǎn",
+      "file": "assets/concepts/prop_pine_breaking_boards.png",
+      "size_kb": 600.0
+    },
+    {
+      "id": "prop_puzzle_mats_blue_red",
+      "title": "Blue/Red Puzzle Mats",
+      "category": "studio",
+      "source": "procedural_3d_render",
+      "hanzi": "地垫",
+      "pinyin": "dìdiàn",
+      "file": "assets/concepts/prop_puzzle_mats_blue_red.png",
+      "size_kb": 9.4
+    },
+    {
+      "id": "prop_studio_brass_gong",
+      "title": "Studio Brass Gong",
+      "category": "studio",
+      "source": "procedural_3d_render",
+      "hanzi": "铜锣",
+      "pinyin": "tóngluó",
+      "file": "assets/concepts/prop_studio_brass_gong.png",
+      "size_kb": 18.3
+    },
+    {
+      "id": "prop_tea_dumpling_cart",
+      "title": "Tea & Bao Cart",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "茶点车",
+      "pinyin": "chádiǎnchē",
+      "file": "assets/concepts/prop_tea_dumpling_cart.png",
+      "size_kb": 1003.3
+    },
+    {
+      "id": "prop_wavemaster",
+      "title": "Wavemaster Bag",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "沙袋",
+      "pinyin": "shādài",
+      "file": "assets/concepts/prop_wavemaster.png",
+      "size_kb": 274.7
+    },
+    {
+      "id": "prop_weapons_rack_4tier",
+      "title": "4-Tier Weapons Rack",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "兵器架",
+      "pinyin": "bīngqìjià",
+      "file": "assets/concepts/prop_weapons_rack_4tier.png",
+      "size_kb": 687.9
+    },
+    {
+      "id": "prop_wooden_breaking_board_split",
+      "title": "Prop Wooden Breaking Board Split",
+      "category": "studio",
+      "source": "procedural_3d_render",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/prop_wooden_breaking_board_split.png",
+      "size_kb": 8.3
+    },
+    {
+      "id": "prop_wushu_trophy",
+      "title": "Wushu Trophy",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "奖杯",
+      "pinyin": "jiǎngbēi",
+      "file": "assets/concepts/prop_wushu_trophy.png",
+      "size_kb": 545.1
+    },
+    {
+      "id": "weapon_bostaff",
+      "title": "Bo Staff",
+      "category": "weapons",
+      "source": "ai_concept",
+      "hanzi": "棍",
+      "pinyin": "gùn",
+      "file": "assets/concepts/weapon_bostaff.png",
+      "size_kb": 208.7
+    },
+    {
+      "id": "weapon_broadsword_dao",
+      "title": "Oxtail Broadsword",
+      "category": "weapons",
+      "source": "ai_concept",
+      "hanzi": "刀",
+      "pinyin": "dāo",
+      "file": "assets/concepts/weapon_broadsword_dao.png",
+      "size_kb": 408.0
+    },
+    {
+      "id": "weapon_dragon_bostaff",
+      "title": "Dragon Bo Staff",
+      "category": "weapons",
+      "source": "procedural_3d_render",
+      "hanzi": "龙棍",
+      "pinyin": "lónggùn",
+      "file": "assets/concepts/weapon_dragon_bostaff.png",
+      "size_kb": 7.9
+    },
+    {
+      "id": "weapon_flame_dao",
+      "title": "Flame Dragon Dao",
+      "category": "weapons",
+      "source": "ai_concept",
+      "hanzi": "烈焰刀",
+      "pinyin": "lièyàndāo",
+      "file": "assets/concepts/weapon_flame_dao.png",
+      "size_kb": 314.6
+    },
+    {
+      "id": "weapon_golden_nunchaku",
+      "title": "Golden Nunchaku",
+      "category": "weapons",
+      "source": "procedural_3d_render",
+      "hanzi": "双节棍",
+      "pinyin": "shuāngjiégùn",
+      "file": "assets/concepts/weapon_golden_nunchaku.png",
+      "size_kb": 25.3
+    },
+    {
+      "id": "weapon_jade_wind_fan",
+      "title": "Jade Wind Fan",
+      "category": "weapons",
+      "source": "procedural_3d_render",
+      "hanzi": "风玉扇",
+      "pinyin": "fēngyùshàn",
+      "file": "assets/concepts/weapon_jade_wind_fan.png",
+      "size_kb": 33.5
+    },
+    {
+      "id": "weapon_jian",
+      "title": "Straight Sword (Jian)",
+      "category": "weapons",
+      "source": "ai_concept",
+      "hanzi": "剑",
+      "pinyin": "jiàn",
+      "file": "assets/concepts/weapon_jian.png",
+      "size_kb": 398.9
+    },
+    {
+      "id": "weapon_kungfu_fan_folded",
+      "title": "Battle Fan (Folded)",
+      "category": "weapons",
+      "source": "procedural_3d_render",
+      "hanzi": "折扇",
+      "pinyin": "zhéshàn",
+      "file": "assets/concepts/weapon_kungfu_fan_folded.png",
+      "size_kb": 8.2
+    },
+    {
+      "id": "weapon_kungfu_fan_open",
+      "title": "Battle Fan (Open)",
+      "category": "weapons",
+      "source": "procedural_3d_render",
+      "hanzi": "扇",
+      "pinyin": "shàn",
+      "file": "assets/concepts/weapon_kungfu_fan_open.png",
+      "size_kb": 24.2
+    },
+    {
+      "id": "weapon_starlight_daggers",
+      "title": "Starlight Daggers",
+      "category": "weapons",
+      "source": "procedural_3d_render",
+      "hanzi": "星匕首",
+      "pinyin": "xīngbǐshǒu",
+      "file": "assets/concepts/weapon_starlight_daggers.png",
+      "size_kb": 10.1
+    },
+    {
+      "id": "weapon_training_foam_sword",
+      "title": "Foam Training Sword",
+      "category": "weapons",
+      "source": "procedural_3d_render",
+      "hanzi": "练功剑",
+      "pinyin": "liàngōngjiàn",
+      "file": "assets/concepts/weapon_training_foam_sword.png",
+      "size_kb": 9.1
+    },
+    {
+      "id": "weapon_twin_daggers",
+      "title": "Twin Daggers",
+      "category": "weapons",
+      "source": "procedural_3d_render",
+      "hanzi": "匕首",
+      "pinyin": "bǐshǒu",
+      "file": "assets/concepts/weapon_twin_daggers.png",
+      "size_kb": 10.0
+    },
+    {
+      "id": "wooden_dummy",
+      "title": "Wing Chun Dummy",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "木人桩",
+      "pinyin": "mùrénzhuāng",
+      "file": "assets/concepts/wooden_dummy.png",
+      "size_kb": 286.3
+    }
+  ]
+}
