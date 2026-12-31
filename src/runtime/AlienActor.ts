@@ -167,7 +167,25 @@ export function buildEnemyMesh(kind: EnemyKind): {
     cape.rotation.x = 0.14;
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.045, 10, 32), cyan);
     halo.position.set(0, 1.90, -0.34);
-    body.add(legL, legR, chest, pauldronL, pauldronR, head, crown, visor, cape, halo);
+    // Twin golden dragon horns, jade chest core crystal & glowing cyan energy halberd!
+    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.42, 8), gold);
+    hornL.position.set(-0.26, 2.26, 0.04);
+    hornL.rotation.z = 0.55;
+    const hornR = hornL.clone();
+    hornR.position.x = 0.26;
+    hornR.rotation.z = -0.55;
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.18, 0),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.25 }),
+    );
+    core.position.set(0, 1.28, 0.30);
+    const halberdShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.35, 10), gold);
+    halberdShaft.position.set(0.88, 1.24, 0.28);
+    halberdShaft.rotation.z = -0.18;
+    const halberdBlade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.035), cyan);
+    halberdBlade.position.set(1.06, 2.24, 0.28);
+    halberdBlade.rotation.z = -0.18;
+    body.add(legL, legR, chest, pauldronL, pauldronR, head, crown, hornL, hornR, visor, core, halberdShaft, halberdBlade, cape, halo);
   }
 
   // Crisp floating HP bar above enemy

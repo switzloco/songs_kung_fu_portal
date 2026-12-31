@@ -90,6 +90,11 @@ export class GameApp {
   private mandarin = new MandarinPromptScheduler();
 
   private keysDown = new Set<string>();
+  private raycaster = new THREE.Raycaster();
+  private pointerNdc = new THREE.Vector2();
+  private pointerDownPos: { x: number; y: number; active: boolean; slashed: boolean } = {
+    x: 0, y: 0, active: false, slashed: false,
+  };
   private lastFrameTime = performance.now();
   private coachText = '';
   private coachZh = '';
@@ -391,8 +396,26 @@ export class GameApp {
     this.renderer.domElement.addEventListener('mousedown', (e) => {
       if (this.mode !== 'playing') return;
       this.audio.unlock();
-      if (e.button === 0) this.performStrike(false);
-      else if (e.button === 2) this.performStrike(true);
+      this.aimLaneFromPointer(e.clientX, e.clientY);
+      if (e.button === 0) {
+        this.pointerDownPos = { x: e.clientX, y: e.clientY, active: true, slashed: false };
+        this.performStrike(false);
+      } else if (e.button === 2) {
+        this.performStrike(true);
+      }
+    });
+    this.renderer.domElement.addEventListener('mousemove', (e) => {
+      if (this.mode !== 'playing' || !this.pointerDownPos.active || this.pointerDownPos.slashed) return;
+      const dx = e.clientX - this.pointerDownPos.x;
+      const dy = e.clientY - this.pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 80) {
+        this.pointerDownPos.slashed = true;
+        this.aimLaneFromPointer(e.clientX, e.clientY);
+        this.performStrike(true, dx >= 0 ? 1 : -1);
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      this.pointerDownPos.active = false;
     });
     this.renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
     this.renderer.domElement.addEventListener('wheel', (e) => {
@@ -553,6 +576,44 @@ export class GameApp {
     );
   }
 
+  private aimLaneFromPointer(clientX: number, clientY: number): void {
+    const phase = getPhaseAtTime(this.elapsed);
+    if (phase.kind === 'warmup') return;
+    this.pointerNdc.set(
+      (clientX / window.innerWidth) * 2 - 1,
+      -(clientY / window.innerHeight) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+    let chosenLane: LaneIndex | null = null;
+    for (const enemy of this.enemies) {
+      if (enemy.state.dead) continue;
+      if (this.raycaster.intersectObject(enemy.group, true).length > 0) {
+        chosenLane = enemy.state.lane;
+        break;
+      }
+    }
+    if (chosenLane === null) {
+      for (const pk of this.pickups) {
+        if (pk.dead) continue;
+        if (this.raycaster.intersectObject(pk.mesh, true).length > 0) {
+          chosenLane = pk.lane;
+          break;
+        }
+      }
+    }
+    if (chosenLane === null) {
+      const nx = clientX / window.innerWidth;
+      chosenLane = nx < 0.34 ? -1 : nx > 0.66 ? 1 : 0;
+    }
+    if (chosenLane !== this.lane) {
+      this.lane = chosenLane;
+      this.targetX = laneToX(chosenLane);
+      this.stats.dodges += 1;
+      this.checkMandarinTrigger('dodge');
+    }
+  }
+
   private cycleWeapon(dir: number): void {
     const idx = this.unlockedWeapons.indexOf(this.activeWeapon);
     const next = (idx + dir + this.unlockedWeapons.length) % this.unlockedWeapons.length;
@@ -611,6 +672,11 @@ export class GameApp {
       this.checkMandarinTrigger('punch');
     } else {
       this.stats.weaponSlashes += 1;
+      this.fx.spawnSlashArc(
+        new THREE.Vector3(laneToX(this.lane), 1.32, 0.95),
+        spec.colorInt,
+        isHeavy ? 0.65 : (side ?? 1) * 0.45,
+      );
       if (this.activeWeapon === 'staff') this.audio.sfxStaff();
       else if (this.activeWeapon === 'fan') this.audio.sfxFan();
       else if (this.activeWeapon === 'daggers') this.audio.sfxDaggers();
@@ -700,6 +766,7 @@ export class GameApp {
     this.stats.kicks += 1;
     this.studentRig.triggerKick();
     this.audio.sfxKick();
+    this.fx.spawnSlashArc(new THREE.Vector3(laneToX(this.lane), 0.98, 1.05), 0xfacc15, -0.5);
     this.mandarin.markPracticed('ti');
     this.checkMandarinTrigger('kick');
 
@@ -1235,19 +1302,22 @@ export class GameApp {
 
     this.studentRig.update(dt, this.totalTime, this.posture, this.thirdPerson, camX);
 
-    // Update VR world-space scoreboard banner ~3 times/sec
-    this.vrBannerTimer -= dt;
-    if (this.vrBannerTimer <= 0) {
-      this.vrBannerTimer = 0.35;
-      const callout = this.mandarin.getActiveCallout();
-      this.studio.vrBanner.draw(
-        `${phase.title.toUpperCase()}`,
-        callout ? callout.word.hanzi : phase.hanzi,
-        callout ? callout.word.pinyin : phase.pinyin,
-        this.stats.score,
-        this.hp,
-        this.qi,
-      );
+    // Update VR world-space scoreboard banner ONLY while inside Meta Quest WebXR
+    this.studio.setVrHudVisible(this.xr.active);
+    if (this.xr.active) {
+      this.vrBannerTimer -= dt;
+      if (this.vrBannerTimer <= 0) {
+        this.vrBannerTimer = 0.35;
+        const callout = this.mandarin.getActiveCallout();
+        this.studio.vrBanner.draw(
+          `${phase.title.toUpperCase()}`,
+          callout ? callout.word.hanzi : phase.hanzi,
+          callout ? callout.word.pinyin : phase.pinyin,
+          this.stats.score,
+          this.hp,
+          this.qi,
+        );
+      }
     }
 
     this.updateHud();

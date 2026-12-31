@@ -16,17 +16,26 @@ interface RingWave {
   maxScale: number;
 }
 
+interface SlashArc {
+  mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
+  spinDir: number;
+}
+
 /**
  * FxKit: juicy impact particles, splintering pine boards, shockwave rings,
- * slash arcs, and damped screen shake.
+ * glowing weapon slash crescents, and damped screen shake.
  */
 export class FxKit {
   public group = new THREE.Group();
   private particles: Particle[] = [];
   private rings: RingWave[] = [];
+  private slashes: SlashArc[] = [];
   private boxGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
   private plankGeo = new THREE.BoxGeometry(0.28, 0.028, 0.11);
   private ringGeo = new THREE.RingGeometry(0.28, 0.40, 32);
+  private slashGeo = new THREE.TorusGeometry(0.75, 0.036, 8, 24, Math.PI * 0.72);
   public shakeAmount = 0;
   public hitStopSec = 0;
 
@@ -81,6 +90,26 @@ export class FxKit {
     this.rings.push({ mesh: m, life: 0, maxLife: 0.46, maxScale });
   }
 
+  public spawnSlashArc(pos: THREE.Vector3, color: number, tiltZ = 0): void {
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(this.slashGeo, mat);
+    m.position.copy(pos);
+    m.rotation.set(0.18, 0.0, tiltZ - Math.PI * 0.35);
+    m.scale.setScalar(0.82);
+    this.group.add(m);
+    this.slashes.push({
+      mesh: m,
+      life: 0,
+      maxLife: 0.22,
+      spinDir: tiltZ >= 0 ? 1 : -1,
+    });
+  }
+
   public update(dt: number): void {
     this.shakeAmount = THREE.MathUtils.damp(this.shakeAmount, 0, 12, dt);
 
@@ -114,6 +143,21 @@ export class FxKit {
       const s = 0.5 + p * r.maxScale;
       r.mesh.scale.setScalar(s);
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.9;
+    }
+
+    for (let i = this.slashes.length - 1; i >= 0; i--) {
+      const s = this.slashes[i];
+      s.life += dt;
+      if (s.life >= s.maxLife) {
+        this.group.remove(s.mesh);
+        (s.mesh.material as THREE.Material).dispose();
+        this.slashes.splice(i, 1);
+        continue;
+      }
+      const p = s.life / s.maxLife;
+      s.mesh.rotation.z += s.spinDir * dt * 11.5;
+      s.mesh.scale.setScalar(0.82 + p * 0.72);
+      (s.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.95;
     }
   }
 }

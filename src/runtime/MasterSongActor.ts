@@ -59,14 +59,32 @@ export class MasterSongActor {
     const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 14), goldMat);
     crest.rotation.x = Math.PI / 2;
     crest.position.set(0.11, 0.36, 0.135);
-    this.torso.add(chest, crest);
+    // Rounded shoulders, neck, and Kung Fu sash belt
+    const shoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), shirtMat);
+    shoulderL.position.set(-0.26, 0.50, 0);
+    const shoulderR = shoulderL.clone();
+    shoulderR.position.x = 0.26;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.12, 12), skinMat);
+    neck.position.set(0, 0.60, 0);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.28), pantsMat);
+    belt.position.set(0, 0.02, 0);
+    const beltKnot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.05), goldMat);
+    beltKnot.position.set(0, -0.05, 0.145);
+    this.torso.add(chest, crest, shoulderL, shoulderR, neck, belt, beltKnot);
 
-    // Head with clean high-fade haircut
+    // Head with clean high-fade haircut + expressive eyebrows
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 16), skinMat);
     head.position.set(0, 0.75, 0);
     head.castShadow = true;
     const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.25), hairMat);
     hairTop.position.set(0, 0.89, -0.01);
+    const browGeo = new THREE.BoxGeometry(0.055, 0.014, 0.015);
+    const browL = new THREE.Mesh(browGeo, hairMat);
+    browL.position.set(-0.055, 0.80, 0.15);
+    browL.rotation.z = 0.12;
+    const browR = browL.clone();
+    browR.position.x = 0.055;
+    browR.rotation.z = -0.12;
     const smile = new THREE.Mesh(
       new THREE.TorusGeometry(0.04, 0.008, 6, 12, Math.PI),
       new THREE.MeshBasicMaterial({ color: 0xffffff }),
@@ -79,7 +97,7 @@ export class MasterSongActor {
     eyeL.position.set(-0.055, 0.76, 0.15);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.055;
-    this.torso.add(head, hairTop, smile, eyeL, eyeR);
+    this.torso.add(head, hairTop, browL, browR, smile, eyeL, eyeR);
 
     // Arms + watch
     this.leftArm.position.set(-0.31, 0.48, 0);

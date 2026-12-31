@@ -24,6 +24,7 @@ export class StudioWorld {
   private heavyBags: { pivot: THREE.Group; wobble: number; wobbleVel: number }[] = [];
   private rackWeapons = new Map<WeaponId, THREE.Group>();
   private cheeringStudents: { id: StudentId; group: THREE.Group; baseY: number; phase: number }[] = [];
+  private vrBannerMesh!: THREE.Mesh;
   public vrBanner = makeVrBannerTexture();
 
   constructor(models: ModelLibrary) {
@@ -339,7 +340,7 @@ export class StudioWorld {
 
     // Wing Chun Wooden Dummy (loads GLB if ready, crisp procedural fallback!)
     const dummyAnchor = new THREE.Group();
-    dummyAnchor.position.set(4.9, 0, -1.2);
+    dummyAnchor.position.set(4.6, 0, -0.9);
     dummyAnchor.rotation.y = -0.65;
     const dummyWood = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.52 });
     const dBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.30, 0.08, 16), dummyWood);
@@ -371,8 +372,8 @@ export class StudioWorld {
 
   private buildWeaponsRack(): void {
     const rack = new THREE.Group();
-    rack.position.set(4.9, 0, 1.6);
-    rack.rotation.y = -Math.PI / 2 + 0.35;
+    rack.position.set(3.55, 0, -2.65);
+    rack.rotation.y = -0.58;
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x5d361d, roughness: 0.55 });
     const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.56, 0.09), woodMat);
     p1.position.set(-0.52, 0.78, 0);
@@ -470,12 +471,17 @@ export class StudioWorld {
   }
 
   private buildVrBanner(): void {
-    const mesh = new THREE.Mesh(
+    this.vrBannerMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(3.0, 0.56),
       new THREE.MeshBasicMaterial({ map: this.vrBanner.tex }),
     );
-    mesh.position.set(-0.35, 2.86, -5.41);
-    this.group.add(mesh);
+    this.vrBannerMesh.position.set(-0.35, 2.86, -5.41);
+    this.vrBannerMesh.visible = false;
+    this.group.add(this.vrBannerMesh);
+  }
+
+  public setVrHudVisible(visible: boolean): void {
+    if (this.vrBannerMesh) this.vrBannerMesh.visible = visible;
   }
 
   public setPortalOpen(open: boolean): void {

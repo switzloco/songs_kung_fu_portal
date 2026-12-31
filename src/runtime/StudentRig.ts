@@ -18,6 +18,7 @@ export class StudentRig {
   private leftHand = new THREE.Group();
   private rightHand = new THREE.Group();
   private kickFoot = new THREE.Mesh();
+  private leftWeaponMount = new THREE.Group();
   private weaponMount = new THREE.Group();
   private currentWeaponMesh: THREE.Group | null = null;
   private currentWeaponId: WeaponId = 'fists';
@@ -48,23 +49,32 @@ export class StudentRig {
   }
 
   private buildPov(): void {
-    const skin = new THREE.MeshStandardMaterial({ color: 0xefc098, roughness: 0.6 });
-    const makeHand = (wristMat: THREE.MeshStandardMaterial) => {
+    const skin = new THREE.MeshStandardMaterial({ color: 0xefc098, roughness: 0.56 });
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1b1e28, roughness: 0.78 });
+    const makeHand = (wristMat: THREE.MeshStandardMaterial, side: -1 | 1) => {
       const h = new THREE.Group();
-      const fist = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.13), skin);
-      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.10, 12), wristMat);
+      const fist = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 12), skin);
+      fist.scale.set(1.06, 0.92, 1.18);
+      const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), skin);
+      thumb.position.set(-side * 0.052, 0.012, -0.02);
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.050, 0.085, 14), wristMat);
       wrap.rotation.x = Math.PI / 2;
-      wrap.position.z = 0.11;
-      h.add(fist, wrap);
+      wrap.position.z = 0.085;
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.24, 14), sleeveMat);
+      sleeve.rotation.x = Math.PI / 2;
+      sleeve.position.z = 0.22;
+      h.add(fist, thumb, wrap, sleeve);
       return h;
     };
 
-    this.leftHand = makeHand(this.wristMatL);
-    this.leftHand.position.set(-0.34, -0.26, -0.58);
-    this.rightHand = makeHand(this.wristMatR);
-    this.rightHand.position.set(0.34, -0.26, -0.58);
+    this.leftHand = makeHand(this.wristMatL, -1);
+    this.leftHand.position.set(-0.38, -0.31, -0.62);
+    this.rightHand = makeHand(this.wristMatR, 1);
+    this.rightHand.position.set(0.38, -0.31, -0.62);
 
-    this.weaponMount.position.set(0.04, 0.04, -0.08);
+    this.leftWeaponMount.position.set(-0.02, 0.04, -0.06);
+    this.leftHand.add(this.leftWeaponMount);
+    this.weaponMount.position.set(0.02, 0.04, -0.06);
     this.rightHand.add(this.weaponMount);
 
     // Kicking boot sweeping up from bottom of view on Space/K
@@ -120,9 +130,30 @@ export class StudentRig {
   public setWeapon(id: WeaponId): void {
     if (this.currentWeaponId === id && this.currentWeaponMesh) return;
     this.currentWeaponId = id;
+    this.leftWeaponMount.clear();
     this.weaponMount.clear();
     if (id === 'fists') {
       this.currentWeaponMesh = null;
+      return;
+    }
+    if (id === 'daggers') {
+      // True dual-wield: one glowing cyan dagger in EACH hand!
+      const pair = buildWeaponMesh('daggers');
+      const leftDagger = pair.children[0] as THREE.Object3D;
+      const rightDagger = pair.children[1] as THREE.Object3D;
+      leftDagger.position.set(0, 0, 0);
+      rightDagger.position.set(0, 0, 0);
+      const lg = new THREE.Group();
+      lg.add(leftDagger);
+      lg.rotation.set(-0.72, -0.22, -0.18);
+      lg.position.set(0.0, 0.02, -0.06);
+      const rg = new THREE.Group();
+      rg.add(rightDagger);
+      rg.rotation.set(-0.72, 0.22, 0.18);
+      rg.position.set(0.0, 0.02, -0.06);
+      this.leftWeaponMount.add(lg);
+      this.weaponMount.add(rg);
+      this.currentWeaponMesh = rg;
       return;
     }
     const mesh = buildWeaponMesh(id);
@@ -134,10 +165,6 @@ export class StudentRig {
       mesh.rotation.set(-0.3, 0.15, 0.15);
       mesh.position.set(0.02, -0.02, -0.14);
       mesh.scale.setScalar(0.95);
-    } else if (id === 'daggers') {
-      mesh.rotation.set(-0.9, 0.2, 0.05);
-      mesh.position.set(-0.30, 0.0, -0.10);
-      mesh.scale.setScalar(1.0);
     } else if (id === 'broadsword') {
       mesh.rotation.set(-0.45, 0.1, 0.25);
       mesh.position.set(0.04, -0.05, -0.16);
@@ -180,15 +207,17 @@ export class StudentRig {
     const lp = this.punchSide < 0 ? pNorm : 0;
     const rp = this.punchSide > 0 ? pNorm : 0;
 
+    const dualSlash = this.currentWeaponId === 'daggers' ? sNorm : 0;
     this.leftHand.position.set(
-      THREE.MathUtils.damp(this.leftHand.position.x, -0.33 + guardBoost + lp * 0.14, 18, dt),
-      THREE.MathUtils.damp(this.leftHand.position.y, -0.25 + bob + guardBoost * 0.85 + lp * 0.10, 18, dt),
-      THREE.MathUtils.damp(this.leftHand.position.z, -0.56 - lp * 0.52, 22, dt),
+      THREE.MathUtils.damp(this.leftHand.position.x, -0.38 + guardBoost + (lp + dualSlash * 0.7) * 0.14, 18, dt),
+      THREE.MathUtils.damp(this.leftHand.position.y, -0.31 + bob + guardBoost * 0.85 + (lp + dualSlash * 0.6) * 0.10, 18, dt),
+      THREE.MathUtils.damp(this.leftHand.position.z, -0.62 - (lp + dualSlash * 0.7) * 0.48, 22, dt),
     );
+    this.leftHand.rotation.set(-dualSlash * 0.7, -dualSlash * 0.65, -dualSlash * 0.35);
     this.rightHand.position.set(
-      THREE.MathUtils.damp(this.rightHand.position.x, 0.33 - guardBoost - rp * 0.14 - sNorm * 0.28, 18, dt),
-      THREE.MathUtils.damp(this.rightHand.position.y, -0.25 + bob + guardBoost * 0.85 + rp * 0.10 + sNorm * 0.08, 18, dt),
-      THREE.MathUtils.damp(this.rightHand.position.z, -0.56 - rp * 0.52 - sNorm * 0.32, 22, dt),
+      THREE.MathUtils.damp(this.rightHand.position.x, 0.38 - guardBoost - rp * 0.14 - sNorm * 0.26, 18, dt),
+      THREE.MathUtils.damp(this.rightHand.position.y, -0.31 + bob + guardBoost * 0.85 + rp * 0.10 + sNorm * 0.08, 18, dt),
+      THREE.MathUtils.damp(this.rightHand.position.z, -0.62 - rp * 0.48 - sNorm * 0.30, 22, dt),
     );
     this.rightHand.rotation.set(
       -sNorm * 0.85,
