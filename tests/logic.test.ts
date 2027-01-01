@@ -2,8 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import {
   canHitEnemy,
   clampLane,
+  COACH_COLLISION_RADIUS,
+  COACH_SIDELINE_X,
   computeRank,
+  laneToX,
   resolveEnemyAttackAgainstPlayer,
+  resolveEnemyCoachSeparation,
   resolveStrike,
   type CombatEnemyState,
 } from '../src/logic/CombatRules';
@@ -360,5 +364,29 @@ describe('SaveState (Refresh & Resume)', () => {
     expect(parsed!.level).toBe(2);
     expect(parsed!.activeWeapon).toBe('fan');
     expect(formatResumeSummary(parsed!)).toBe('L2 • Alma • 4:12 left • 1,240 pts');
+  });
+});
+
+describe('Master Song collision & safe sideline', () => {
+  test('COACH_SIDELINE_X has at least 1.5m clearance from Left Lane', () => {
+    expect(Math.abs(COACH_SIDELINE_X - laneToX(-1))).toBeGreaterThanOrEqual(1.5);
+  });
+
+  test('resolveEnemyCoachSeparation leaves distant enemies alone and separates overlapping ones', () => {
+    const clear = resolveEnemyCoachSeparation(-2.05, -2.45, -3.75, -2.45);
+    expect(clear.collided).toBe(false);
+    expect(clear.x).toBe(-2.05);
+    expect(clear.z).toBe(-2.45);
+    expect(clear.pushZ).toBe(0);
+
+    const overlap = resolveEnemyCoachSeparation(-3.0, -2.45, -3.75, -2.45);
+    expect(overlap.collided).toBe(true);
+    expect(Math.hypot(overlap.x - -3.75, overlap.z - -2.45)).toBeGreaterThanOrEqual(COACH_COLLISION_RADIUS);
+    expect(overlap.pushZ).toBeLessThan(0);
+
+    const exact = resolveEnemyCoachSeparation(-3.75, -2.45, -3.75, -2.45);
+    expect(exact.collided).toBe(true);
+    expect(Math.hypot(exact.x - -3.75, exact.z - -2.45)).toBeGreaterThanOrEqual(COACH_COLLISION_RADIUS);
+    expect(exact.pushZ).toBeLessThan(0);
   });
 });

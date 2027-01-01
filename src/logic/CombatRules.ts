@@ -31,8 +31,43 @@ export interface HitResult {
   qiGain: number;
 }
 
+export const COACH_COLLISION_RADIUS = 1.3;
+export const COACH_SIDELINE_X = -3.75;
+export const COACH_SIDELINE_Z = -2.45;
+
 export function laneToX(lane: LaneIndex): number {
   return lane * 2.05;
+}
+
+export function resolveEnemyCoachSeparation(
+  enemyX: number,
+  enemyZ: number,
+  coachX: number,
+  coachZ: number,
+  minDist = COACH_COLLISION_RADIUS,
+): { collided: boolean; x: number; z: number; pushZ: number } {
+  const dx = enemyX - coachX;
+  const dz = enemyZ - coachZ;
+  const dist = Math.hypot(dx, dz);
+  if (dist >= minDist) {
+    return { collided: false, x: enemyX, z: enemyZ, pushZ: 0 };
+  }
+  let nx = 0;
+  let nz = -1;
+  if (dist < 0.0001) {
+    const rawX = enemyX >= coachX ? 1 : -1;
+    const rawZ = -0.35;
+    const len = Math.hypot(rawX, rawZ);
+    nx = rawX / len;
+    nz = rawZ / len;
+  } else {
+    nx = dx / dist;
+    nz = dz / dist;
+  }
+  const targetDist = minDist + 0.02;
+  const outX = coachX + nx * targetDist;
+  const outZ = Math.max(-5.1, Math.min(2.1, coachZ + nz * targetDist));
+  return { collided: true, x: outX, z: outZ, pushZ: -5.2 };
 }
 
 export function clampLane(value: number): LaneIndex {

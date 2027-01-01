@@ -2,9 +2,13 @@ import * as THREE from 'three';
 import {
   canHitEnemy,
   clampLane,
+  COACH_COLLISION_RADIUS,
+  COACH_SIDELINE_X,
+  COACH_SIDELINE_Z,
   computeRank,
   laneToX,
   resolveEnemyAttackAgainstPlayer,
+  resolveEnemyCoachSeparation,
   resolveStrike,
   type EnemyKind,
   type LaneIndex,
@@ -119,6 +123,7 @@ export class GameApp {
   private warmupBoardLane: LaneIndex = 0;
   private warmupDemoTimer = 4.2;
   private coachPaceTimer = 0;
+  private coachDeflectCooldown = 0;
   private titleCoachSide: -1 | 1 = -1;
   private titleCoachTimer = 6.5;
 
@@ -329,6 +334,12 @@ export class GameApp {
         coachPos: this.masterSong.getPosition(),
         coachPose: this.masterSong.getPose(),
         coachMoving: this.masterSong.isMoving(),
+        enemiesPos: this.enemies.map((e) => ({
+          kind: e.state.kind,
+          lane: e.state.lane,
+          x: Math.round(e.group.position.x * 100) / 100,
+          z: Math.round(e.state.z * 100) / 100,
+        })),
       }),
       skipPhase: () => this.skipPhase(),
       saveNow: () => this.saveCheckpoint(),
@@ -750,6 +761,7 @@ export class GameApp {
     this.warmupBoardLane = 0;
     this.warmupDemoTimer = 4.2;
     this.coachPaceTimer = 5.5;
+    this.coachDeflectCooldown = 0;
     this.spawnCooldown = 0.65;
     this.bossStrafeTimer = this.levelNumber === 2 ? 2.5 : 3.2;
     this.lastComboMilestone = 0;
@@ -899,7 +911,7 @@ export class GameApp {
     } else if (phase.kind === 'cooldown') {
       this.masterSong.teleportTo(0.0, -1.55, 0.0);
     } else {
-      this.masterSong.teleportTo(-2.55, -2.85, 0.42);
+      this.masterSong.teleportTo(COACH_SIDELINE_X, COACH_SIDELINE_Z, 0.48);
     }
     this.audio.setIntensity(phase.kind === 'boss_xingba' ? 'boss' : phase.portalOpen ? 'combat' : 'calm');
 
@@ -993,10 +1005,11 @@ export class GameApp {
       this.audio.sfxSuccess();
       this.audio.sfxBroadsword(this.stats.combo);
       this.spawnBannerPop('BROADSWORD UNLOCKED!', '刀 dāo EQUIPPED! SMASH SHIELDS!');
-      // Master Song dashes over to the 4-tier weapons rack, cheers & tosses the dao, then jogs back!
-      this.masterSong.moveTo(1.95, -2.35, 5.6, null);
+      // Master Song steps forward along the safe left sideline, cheers & tosses the Broadsword!
+      this.masterSong.moveTo(-3.45, -1.55, 4.6, null);
       this.masterSong.play('cheer', 1.8);
-      this.masterSong.scheduleMoveTo(2.1, -2.55, -2.85, 4.4, null, 'ready');
+      this.fx.spawnRing(new THREE.Vector3(-3.45, 0.08, -1.55), 0xfacc15, 2.4);
+      this.masterSong.scheduleMoveTo(2.0, COACH_SIDELINE_X, COACH_SIDELINE_Z, 3.6, null, 'ready');
     }
 
     this.coachText = phase.subtitle;
@@ -1013,8 +1026,8 @@ export class GameApp {
     } else if (phase.kind === 'scouts') {
       this.audio.setIntensity('combat');
       this.masterSong.setHoldingBoard(false);
-      // Glance toward Mirror 8, then dash briskly to the left-mat coaching post!
-      this.masterSong.moveTo(-2.55, -2.85, 5.4, null);
+      // Glance toward Mirror 8, then dash briskly to the safe left-mat sideline well clear of Left Lane!
+      this.masterSong.moveTo(COACH_SIDELINE_X, COACH_SIDELINE_Z, 6.8, null);
       this.masterSong.play('punch', 0.9);
       this.coachPaceTimer = 7.5;
       this.audio.sfxPortal();
@@ -1854,6 +1867,7 @@ export class GameApp {
     this.checkPhaseTransition();
 
     if (this.attackCooldown > 0) this.attackCooldown -= dt;
+    if (this.coachDeflectCooldown > 0) this.coachDeflectCooldown -= dt;
 
     // Gentle Horse Stance (马步) Qi regeneration
     if (this.posture === 'squat_mabu') {
@@ -1881,12 +1895,12 @@ export class GameApp {
         }
       }
     } else if (phase.portalOpen && !this.masterSong.isMoving()) {
-      // Gentle left-mat sideline pacing so Master Song feels alive throughout combat
+      // Gentle left-mat sideline pacing well outside Left Lane (-2.05) so aliens never clip Master Song
       this.coachPaceTimer -= dt;
       if (this.coachPaceTimer <= 0) {
         this.coachPaceTimer = 7.5;
-        const px = -2.75 + Math.random() * 0.5;
-        const pz = -3.25 + Math.random() * 0.9;
+        const px = -4.15 + Math.random() * 0.6;
+        const pz = -2.95 + Math.random() * 1.0;
         this.masterSong.moveTo(px, pz, 1.6, null);
       }
     }
@@ -1942,6 +1956,34 @@ export class GameApp {
       e.group.position.x = THREE.MathUtils.damp(e.group.position.x, x, 9, dt);
       e.group.position.y = bob;
       e.group.position.z = e.state.z;
+
+      // Martial repulsion: never allow aliens to pass through Master Song!
+      const cPos = this.masterSong.getPosition();
+      const sep = resolveEnemyCoachSeparation(
+        e.group.position.x,
+        e.state.z,
+        cPos.x,
+        cPos.z,
+        COACH_COLLISION_RADIUS,
+      );
+      if (sep.collided) {
+        e.group.position.x = sep.x;
+        e.state.z = sep.z;
+        e.group.position.z = sep.z;
+        e.knockbackVel.z = Math.min(e.knockbackVel.z, sep.pushZ);
+        if (this.coachDeflectCooldown <= 0) {
+          this.coachDeflectCooldown = 0.55;
+          this.masterSong.play('punch', 0.45);
+          this.fx.spawnRing(new THREE.Vector3(cPos.x, 0.08, cPos.z), 0xfacc15, 2.0);
+          this.fx.spawnCalloutSprite(
+            new THREE.Vector3(sep.x, 1.45, sep.z),
+            '挡!',
+            'BLOCKED!',
+            '#facc15',
+          );
+        }
+      }
+
       e.body.rotation.z = e.state.staggerSec > 0 ? Math.sin(this.totalTime * 22) * 0.25 : 0;
       updateEnemyHitFlash(e, dt);
 
@@ -2052,16 +2094,22 @@ export class GameApp {
           }
         }
         if (p.z < -5.5) p.dead = true;
-      } else if (p.z >= 2.55) {
-        const res = resolveEnemyAttackAgainstPlayer('plasma_orb', this.lane, p.lane, this.posture);
-        p.dead = true;
-        if (res.outcome === 'hit') {
-          if (this.applyPlayerDamage(res.damage, 0.25, true)) return;
-        } else if (res.outcome === 'blocked') {
-          this.qi = Math.min(100, this.qi + res.qiGain);
-          if (this.applyPlayerDamage(res.damage, 0.1, false)) return;
-        } else {
-          this.qi = Math.min(100, this.qi + res.qiGain);
+      } else {
+        const cPos = this.masterSong.getPosition();
+        if (Math.hypot(p.x - cPos.x, p.z - cPos.z) < 0.95) {
+          p.dead = true;
+          this.fx.spawnBurst(p.mesh.position, 0xfacc15, 8, 4.0);
+        } else if (p.z >= 2.55) {
+          const res = resolveEnemyAttackAgainstPlayer('plasma_orb', this.lane, p.lane, this.posture);
+          p.dead = true;
+          if (res.outcome === 'hit') {
+            if (this.applyPlayerDamage(res.damage, 0.25, true)) return;
+          } else if (res.outcome === 'blocked') {
+            this.qi = Math.min(100, this.qi + res.qiGain);
+            if (this.applyPlayerDamage(res.damage, 0.1, false)) return;
+          } else {
+            this.qi = Math.min(100, this.qi + res.qiGain);
+          }
         }
       }
     }
