@@ -341,6 +341,26 @@ def build_catalog() -> dict:
                 episode=3,
             )
 
+    # ------------------------------------------------------------------
+    # 6. Authentic Song's Kung Fu Studio Landmarks (from real studio photos!)
+    # ------------------------------------------------------------------
+    real_landmarks = [
+        ("landmark_mirror_virtue_headers", "studio_prop", "Four modular bold crimson-red vinyl decal banners reading Discipline, Self-Confidence, Respect, Honesty for a studio mirror wall top edge", 1000, 0.28, "武德", "wǔdé", "martial virtues"),
+        ("landmark_songs_kungfu_mural", "studio_prop", "Minimalist black-ink wall mural silhouette of a crouching Kung Fu master raising a straight sword overhead beside cursive brush lettering", 2000, 2.2, "宋氏功夫", "Sòngshì gōngfu", "dojo mural"),
+        ("landmark_gongfu_scroll", "studio_prop", "Traditional horizontal cream paper and brocade Chinese calligraphy wall scroll mounted in thin dark wood trim", 2000, 0.65, "功夫之夜", "gōngfu zhī yè", "calligraphy scroll"),
+        ("landmark_wushu_giant_check", "studio_prop", "Oversized white ceremonial championship award presentation check with blue border and gold seal", 2000, 0.72, "奖牌", "jiǎngpái", "championship award"),
+        ("landmark_lion_dance_plaque", "studio_prop", "Ornate crimson-red and gold miniature Chinese lion-dance mask mounted on a circular lacquered wall plaque", 8000, 0.55, "狮头", "shītóu", "lion dance plaque"),
+        ("landmark_studio_wall_clock", "studio_prop", "Clean round white-faced modern analog dojo wall clock with slim dark rim and red second hand", 3000, 0.42, "时钟", "shízhōng", "wall clock"),
+        ("landmark_open_neon_sign", "studio_prop", "Glowing retro storefront neon sign with bright cyan oval border and vibrant crimson-red neon letters", 4000, 0.38, "营业", "yíngyè", "open sign"),
+        ("landmark_ceiling_fan_5blade", "studio_prop", "Modern dark-walnut 5-blade martial arts studio ceiling fan with gunmetal motor housing and downrod", 6000, 0.36, "吊扇", "diàoshàn", "ceiling fan"),
+        ("landmark_wavemaster_wide", "studio_prop", "Wide freestanding matte-black Century Wavemaster style heavy punching bag on rounded weighted black base", 6000, 1.78, "沙袋", "shādài", "heavy bag"),
+        ("landmark_wushu_spear_red", "weapon", "Traditional red-shafted Chinese Wushu spear with gleaming leaf-shaped steel tip and fluffy crimson tassel collar", 6500, 2.05, "枪", "qiāng", "wushu spear"),
+    ]
+    landmark_names: list[str] = []
+    for lm_name, lm_cat, lm_prompt, lm_faces, lm_h, zh, py, en in real_landmarks:
+        add(lm_name, lm_cat, lm_prompt, mode="strut" if lm_cat == "weapon" else "box", faces=lm_faces, height_m=lm_h, mandarin_zh=zh, mandarin_pinyin=py, mandarin_en=en, episode=1, tier="hero")
+        landmark_names.append(lm_name)
+
     # Preset slices
     by_cat: dict[str, list[str]] = {}
     for m in models:
@@ -348,10 +368,11 @@ def build_catalog() -> dict:
 
     payload = {
         "project": "Song's Kung Fu Portal — AI Ultra 3D & Concept Asset Factory",
-        "version": "2.0",
+        "version": "2.1",
         "total_models": len(models),
         "categories": {k: len(v) for k, v in by_cat.items()},
         "presets": {
+            "real_studio_landmarks": landmark_names,
             "core_level1_30": [
                 m["name"] for m in models if m["episode"] == 1
             ][:30],
@@ -365,6 +386,7 @@ def build_catalog() -> dict:
             "pickups_and_realms_120": (
                 by_cat.get("pickup_mandarin", []) + by_cat.get("portal_realm", [])
             ),
+            "all_650": [m["name"] for m in models],
             "all_640": [m["name"] for m in models],
         },
         "models": models,

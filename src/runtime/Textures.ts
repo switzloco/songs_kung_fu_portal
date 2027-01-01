@@ -52,6 +52,11 @@ export function makePuzzleMatTexture(isRed: boolean): THREE.CanvasTexture {
     ctx.fill();
   }
 
+  // Yellow "+" tape crosses at mat lane corners (authentic dojo spacing markers!)
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+  ctx.fillRect(4, 18, 22, 6);
+  ctx.fillRect(12, 10, 6, 22);
+
   // Light specular sheen diamond inside mat
   const grad = ctx.createLinearGradient(0, 0, s, s);
   grad.addColorStop(0, 'rgba(255,255,255,0.09)');
@@ -267,4 +272,251 @@ export function makeVrBannerTexture(): {
 
   draw('SONG\'S KUNG FU PORTAL', '准备好了吗?', 'Ready to train!', 0, 100, 0);
   return { canvas, ctx, tex, draw };
+}
+
+export function makeMirrorVirtueTexture(word: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 96;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  ctx.fillStyle = '#c81e1e';
+  ctx.font = 'bold 58px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(word, c.width / 2, c.height / 2 + 2);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function makeSongsWallMuralTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 768;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  // Cursive bold black brush "Song's Kung Fu" lettering
+  ctx.fillStyle = '#18181b';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = 'italic bold 132px Georgia, serif';
+  ctx.fillText("Song's", 46, 86);
+  ctx.font = 'italic bold 118px Georgia, serif';
+  ctx.fillText('Kung', 120, 260);
+  ctx.fillText('Fu', 235, 396);
+
+  // Dynamic black-ink silhouette of Wushu master crouching with sword raised overhead
+  ctx.save();
+  ctx.translate(680, 420);
+  ctx.fillStyle = '#141418';
+  // Head
+  ctx.beginPath();
+  ctx.arc(0, -142, 42, 0, Math.PI * 2);
+  ctx.fill();
+  // Torso (leaning forward)
+  ctx.beginPath();
+  ctx.moveTo(-42, -96);
+  ctx.lineTo(52, -88);
+  ctx.lineTo(74, 42);
+  ctx.lineTo(-28, 56);
+  ctx.closePath();
+  ctx.fill();
+  // Wide crouching Kung Fu legs
+  ctx.beginPath();
+  ctx.moveTo(-22, 44);
+  ctx.lineTo(-148, 178);
+  ctx.lineTo(-105, 196);
+  ctx.lineTo(18, 72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(28, 42);
+  ctx.lineTo(148, 128);
+  ctx.lineTo(126, 206);
+  ctx.lineTo(86, 196);
+  ctx.lineTo(98, 134);
+  ctx.lineTo(12, 72);
+  ctx.closePath();
+  ctx.fill();
+  // Raised sword arm & sweeping straight sword blade
+  ctx.strokeStyle = '#141418';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 30;
+  ctx.beginPath();
+  ctx.moveTo(-26, -78);
+  ctx.lineTo(-146, -158);
+  ctx.stroke();
+  ctx.lineWidth = 24;
+  ctx.beginPath();
+  ctx.moveTo(42, -74);
+  ctx.lineTo(156, -24);
+  ctx.stroke();
+  // Sword blade slicing upward-left
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(-146, -158);
+  ctx.lineTo(-320, -245);
+  ctx.stroke();
+  // Brush sash accents
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#27272a';
+  ctx.beginPath();
+  ctx.moveTo(45, 22);
+  ctx.quadraticCurveTo(130, 8, 185, 58);
+  ctx.stroke();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function makeGongfuScrollTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#d4c3a3';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#f8f4e8';
+  ctx.fillRect(28, 22, c.width - 56, c.height - 44);
+  ctx.strokeStyle = '#8d7a5a';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(28, 22, c.width - 56, c.height - 44);
+
+  ctx.fillStyle = '#18181b';
+  ctx.font = 'bold 116px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('功 夫 之 夜', c.width / 2, c.height / 2 + 4);
+
+  // Small red chop stamp
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillRect(62, 134, 34, 34);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function makeGiantCheckTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 280;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = '#1d4ed8';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+
+  ctx.fillStyle = '#1e3a8a';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('WORLD WUSHU OPEN CHAMPIONSHIPS', 34, 58);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 46px sans-serif';
+  ctx.fillText("Song's Kung Fu Team", 34, 152);
+
+  ctx.fillStyle = '#047857';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(540, 110, 188, 66);
+  ctx.font = 'bold 40px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('$1,000.00', 634, 156);
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '22px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('First Place Team Award • San Jose', 34, 224);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function makeWallClockTexture(): THREE.CanvasTexture {
+  const s = 256;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d')!;
+  const cx = s / 2;
+  const cy = s / 2;
+
+  ctx.clearRect(0, 0, s, s);
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  ctx.fillStyle = '#0f172a';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * 92, cy + Math.sin(a) * 92, i % 3 === 0 ? 7 : 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Clock hands (~5:15 class time!)
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + 38, cy + 44);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + 76, cy + 6);
+  ctx.stroke();
+
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function makeOpenNeonTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  ctx.ellipse(256, 128, 214, 92, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ff3b5c';
+  ctx.shadowColor = '#ff2a55';
+  ctx.shadowBlur = 22;
+  ctx.font = '900 108px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('OPEN', 256, 134);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

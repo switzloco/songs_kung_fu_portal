@@ -169,8 +169,8 @@ import subprocess
 from pathlib import Path
 
 REPO_URL = "https://github.com/switzloco/songs_kung_fu_portal.git"  #@param {type:"string"}
-BATCH_PRESET = "all_640"  #@param ["core_level1_30", "studio_and_weapons_200", "aliens_200", "heroes_and_pets_120", "pickups_and_realms_120", "all_640"]
-MAX_IMAGES = 150  #@param {type:"slider", min:10, max:640, step:10}
+BATCH_PRESET = "all_650"  #@param ["real_studio_landmarks", "core_level1_30", "studio_and_weapons_200", "aliens_200", "heroes_and_pets_120", "pickups_and_realms_120", "all_650", "all_640"]
+MAX_IMAGES = 150  #@param {type:"slider", min:10, max:650, step:10}
 START_INDEX = 0  #@param {type:"integer"}
 SKIP_EXISTING_REPO_CONCEPTS = True  #@param {type:"boolean"}
 FORCE_REGEN_IMAGES = False  #@param {type:"boolean"}

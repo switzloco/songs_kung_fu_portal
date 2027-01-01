@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 import {
   makeCertificateTexture,
+  makeGiantCheckTexture,
+  makeGongfuScrollTexture,
+  makeMirrorVirtueTexture,
   makeNumberDecalTexture,
+  makeOpenNeonTexture,
   makePortalVortexTexture,
   makePuzzleMatTexture,
+  makeSongsWallMuralTexture,
   makeStudioBannerTexture,
   makeVrBannerTexture,
+  makeWallClockTexture,
 } from './Textures';
 import { buildWeaponMesh } from './WeaponMeshes';
 import { STUDENT_LIST, type StudentId } from '../logic/StudentProfiles';
@@ -22,6 +28,7 @@ export class StudioWorld {
   private portalIntensity = 0;
 
   private heavyBags: { pivot: THREE.Group; wobble: number; wobbleVel: number }[] = [];
+  private ceilingFans: THREE.Group[] = [];
   private rackWeapons = new Map<WeaponId, THREE.Group>();
   private cheeringStudents: { id: StudentId; group: THREE.Group; baseY: number; phase: number }[] = [];
   private vrBannerMesh!: THREE.Mesh;
@@ -63,7 +70,7 @@ export class StudioWorld {
     backWall.position.set(0, 2.25, 7.5);
     this.group.add(backWall);
 
-    // White 6-panel studio door on left-front wall (seen in studio reference!)
+    // White 6-panel studio door on left-front wall with "Song's KUNG FU" sign + analog wall clock above!
     const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.22, 1.08), trimMat);
     doorFrame.position.set(-7.36, 1.11, -3.5);
     const doorLeaf = new THREE.Mesh(
@@ -76,9 +83,54 @@ export class StudioWorld {
       new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.25 }),
     );
     knob.position.set(-7.26, 1.0, -3.14);
-    this.group.add(doorFrame, doorLeaf, knob);
+    const clockMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(0.28, 24),
+      new THREE.MeshBasicMaterial({ map: makeWallClockTexture(), transparent: true }),
+    );
+    clockMesh.rotation.y = Math.PI / 2;
+    clockMesh.position.set(-7.31, 2.66, -3.5);
+    this.group.add(doorFrame, doorLeaf, knob, clockMesh);
 
-    // Ceiling & warm studio LED light panels
+    // Signature "Song's Kung Fu" black-ink sword-master wall mural on left wall
+    const muralMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 2.85),
+      new THREE.MeshBasicMaterial({ map: makeSongsWallMuralTexture(), transparent: true }),
+    );
+    muralMesh.rotation.y = Math.PI / 2;
+    muralMesh.position.set(-7.33, 2.55, 0.2);
+    this.group.add(muralMesh);
+
+    // Two red-and-gold Lion Dance mask wall plaques high on right white wall
+    const plaqueMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42, metalness: 0.15 });
+    const plaqueGold = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.85 });
+    for (const pz of [-2.4, 0.6]) {
+      const plaque = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.08, 18), plaqueMat);
+      plaque.rotation.z = Math.PI / 2;
+      plaque.position.set(7.34, 3.05, pz);
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 8, 20), plaqueGold);
+      trim.rotation.y = Math.PI / 2;
+      trim.position.set(7.29, 3.05, pz);
+      const crest = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), plaqueGold);
+      crest.position.set(7.25, 3.08, pz);
+      this.group.add(plaque, trim, crest);
+    }
+
+    // Back wall storefront glass window & glowing red/blue "OPEN" neon sign
+    const glassBack = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 2.5),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.65 }),
+    );
+    glassBack.position.set(0, 1.45, 7.34);
+    glassBack.rotation.y = Math.PI;
+    const openSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.15, 0.56),
+      new THREE.MeshBasicMaterial({ map: makeOpenNeonTexture() }),
+    );
+    openSign.position.set(-1.1, 2.15, 7.30);
+    openSign.rotation.y = Math.PI;
+    this.group.add(glassBack, openSign);
+
+    // Ceiling with two continuous front-to-back LED strip rows + two 5-blade dark-wood ceiling fans!
     const ceil = new THREE.Mesh(
       new THREE.PlaneGeometry(15.4, 13.8),
       new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }),
@@ -87,13 +139,30 @@ export class StudioWorld {
     ceil.position.set(0, 4.45, 0.9);
     this.group.add(ceil);
 
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
-    for (const x of [-3.6, 0, 3.6]) {
-      for (const z of [-2.8, 1.2, 4.8]) {
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.75), ledMat);
-        panel.position.set(x, 4.40, z);
-        this.group.add(panel);
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (const x of [-2.6, 2.6]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 11.4), ledMat);
+      strip.position.set(x, 4.40, 0.6);
+      this.group.add(strip);
+    }
+    const fanWood = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.55 });
+    const fanMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 });
+    for (const fz of [-1.8, 2.2]) {
+      const hub = new THREE.Group();
+      hub.position.set(0, 4.18, fz);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.30, 10), fanMetal);
+      rod.position.y = 0.16;
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.12, 16), fanMetal);
+      hub.add(rod, motor);
+      for (let b = 0; b < 5; b++) {
+        const ba = (b / 5) * Math.PI * 2;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.72), fanWood);
+        blade.position.set(Math.sin(ba) * 0.44, -0.02, Math.cos(ba) * 0.44);
+        blade.rotation.y = ba;
+        hub.add(blade);
       }
+      this.ceilingFans.push(hub);
+      this.group.add(hub);
     }
 
     // Centerpiece crimson/gold "宋氏功夫" banner above Mirror Wall (cleanly separated from VR bar!)
@@ -104,6 +173,19 @@ export class StudioWorld {
     );
     banner.position.set(-0.35, 3.74, -5.44);
     this.group.add(banner);
+
+    // Real studio calligraphy scroll "功夫之夜" + World Wushu Open Championships giant check on upper left!
+    const scrollMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, 0.76),
+      new THREE.MeshStandardMaterial({ map: makeGongfuScrollTexture(), roughness: 0.65 }),
+    );
+    scrollMesh.position.set(-4.55, 3.86, -5.44);
+    const checkMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.95, 0.70),
+      new THREE.MeshStandardMaterial({ map: makeGiantCheckTexture(), roughness: 0.5 }),
+    );
+    checkMesh.position.set(-4.55, 3.04, -5.44);
+    this.group.add(scrollMesh, checkMesh);
 
     // Framed Wushu certificates cluster above right stations (6-8)
     for (let i = 0; i < 4; i++) {
@@ -211,6 +293,22 @@ export class StudioWorld {
     const botRail = new THREE.Mesh(new THREE.BoxGeometry(totalW + 0.12, 0.08, 0.08), frameMat);
     botRail.position.set(0, 0.04, -5.47);
     this.group.add(rightSeam, topRail, botRail);
+
+    // Bold red dojo virtue decals across the top edge of the mirrors (from real studio photos!)
+    const virtues: [string, number][] = [
+      ['Discipline', -5.1],
+      ['Self-Confidence', -1.8],
+      ['Respect', 1.8],
+      ['Honesty', 5.1],
+    ];
+    for (const [word, vx] of virtues) {
+      const decal = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.15, 0.40),
+        new THREE.MeshBasicMaterial({ map: makeMirrorVirtueTexture(word), transparent: true }),
+      );
+      decal.position.set(vx, 2.24, -5.44);
+      this.group.add(decal);
+    }
   }
 
   private buildPortal(): void {
@@ -523,6 +621,11 @@ export class StudioWorld {
     for (const c of this.cheeringStudents) {
       if (!c.group.visible) continue;
       c.group.position.y = Math.abs(Math.sin(elapsed * 3.1 + c.phase)) * 0.06;
+    }
+
+    // Gentle spin on the two real-studio 5-blade ceiling fans
+    for (const fan of this.ceilingFans) {
+      fan.rotation.y += dt * 1.4;
     }
   }
 }
