@@ -81,6 +81,13 @@ export class MandarinPromptScheduler {
     return out;
   }
 
+  public restoreMastery(map: Record<string, number>): void {
+    for (const w of LEVEL1_MANDARIN_WORDS) {
+      const v = map[w.id];
+      this.mastery.set(w.id, typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(5, Math.round(v))) : 0);
+    }
+  }
+
   public getActiveCallout(): ActiveCallout | null {
     return this.active;
   }

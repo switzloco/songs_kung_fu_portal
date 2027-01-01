@@ -10,6 +10,12 @@ import {
 import { getNextPhaseStartTime, getPhaseAtTime, LEVEL_1_EPISODE } from '../src/logic/EpisodeCatalog';
 import { buildQuizQuestions, LEVEL1_MANDARIN_WORDS, MandarinPromptScheduler } from '../src/logic/MandarinDeck';
 import { MotionClassifier } from '../src/logic/MotionClassifier';
+import {
+  formatResumeSummary,
+  parseRunState,
+  serializeRunState,
+  type SavedRunState,
+} from '../src/logic/SaveState';
 import { SessionStats } from '../src/logic/SessionStats';
 import { STUDENT_LIST, STUDENT_PROFILES } from '../src/logic/StudentProfiles';
 import { getUnlockedWeaponsForLevel, WEAPON_CATALOG, WEAPON_ORDER } from '../src/logic/WeaponCatalog';
@@ -249,5 +255,63 @@ describe('Mandarin Lightning Quiz', () => {
       expect(cIds.size).toBe(4);
       expect(cIds.has(q.target.id)).toBe(true);
     }
+  });
+});
+
+describe('SaveState (Refresh & Resume)', () => {
+  const now = 1_700_000_000_000;
+  const baseSave: SavedRunState = {
+    version: 1,
+    savedAt: now - 5_000,
+    studentId: 'alma',
+    elapsed: 48.5,
+    hp: 82,
+    qi: 44,
+    lane: -1,
+    activeWeapon: 'broadsword',
+    thirdPerson: false,
+    stats: {
+      score: 1240,
+      combo: 4,
+      maxCombo: 6,
+      punches: 0,
+      weaponSlashes: 12,
+      kicks: 3,
+      squats: 2,
+      blocks: 1,
+      dodges: 4,
+      boardsBroken: 1,
+      aliensDefeated: 5,
+      mandarinHits: 2,
+      orbsReflected: 1,
+      qiWaves: 0,
+      envelopesCollected: 1,
+      damageTaken: 18,
+    },
+    mandarinMastery: { dao: 3, mabu: 2 },
+    enemies: [{ kind: 'bruiser', lane: 1, z: -2.1, hp: 90, maxHp: 140, shieldHp: 60, staggerSec: 0 }],
+  };
+
+  test('round-trips run state cleanly and formats readable summary', () => {
+    const raw = serializeRunState(baseSave);
+    const parsed = parseRunState(raw, now);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.studentId).toBe('alma');
+    expect(parsed!.elapsed).toBe(48.5);
+    expect(parsed!.hp).toBe(82);
+    expect(parsed!.qi).toBe(44);
+    expect(parsed!.lane).toBe(-1);
+    expect(parsed!.stats.score).toBe(1240);
+    expect(parsed!.mandarinMastery.dao).toBe(3);
+    expect(parsed!.enemies.length).toBe(1);
+    expect(parsed!.enemies[0].kind).toBe('bruiser');
+    expect(formatResumeSummary(parsed!)).toBe('Alma • 4:12 left • 1,240 pts');
+  });
+
+  test('rejects corrupt, expired, or finished runs cleanly', () => {
+    expect(parseRunState('{bad json', now)).toBeNull();
+    expect(parseRunState(serializeRunState({ ...baseSave, savedAt: now - 25 * 3600 * 1000 }), now)).toBeNull();
+    expect(parseRunState(serializeRunState({ ...baseSave, elapsed: 299.5 }), now)).toBeNull();
+    expect(parseRunState(serializeRunState({ ...baseSave, hp: 0 }), now)).toBeNull();
   });
 });

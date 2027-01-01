@@ -33,6 +33,7 @@
         </div>
 
         <div class="cta-row">
+          <button id="btn-resume-save" class="btn resume hidden">▶ RESUME SAVED SPOT</button>
           <button id="btn-start" class="btn primary">START LEVEL 1 (5:00)</button>
           <button id="btn-webcam-title" class="btn motion">📷 WEBCAM MOTION: OFF</button>
           <button id="btn-gallery" class="btn secondary">3D ASSET &amp; COLAB FORGE</button>
@@ -82,6 +83,7 @@
           <button id="btn-skip-phase" class="hud-btn" title="Skip to Next Phase (])">Next Phase ⏭</button>
           <button id="btn-cam" class="hud-btn" title="Toggle Camera (V)">🎥 Cam</button>
           <button id="btn-mute" class="hud-btn" title="Toggle Audio">🔊</button>
+          <button id="btn-save-refresh" class="hud-btn" title="Save spot &amp; reload page">🔄 Reload</button>
           <button id="btn-pause" class="hud-btn" title="Pause (Esc)">⏸</button>
         </div>
       </div>
@@ -118,8 +120,10 @@
     <div id="screen-pause" class="overlay hidden">
       <div class="modal-card compact">
         <h2>PAUSED • 暂停</h2>
+        <p id="pause-subtitle" class="pause-sub hidden">Saved spot restored — click Resume to continue!</p>
         <div class="cta-row">
           <button id="btn-resume" class="btn primary">Resume</button>
+          <button id="btn-save-reload" class="btn motion">🔄 Save Spot &amp; Reload</button>
           <button id="btn-restart" class="btn secondary">Restart Level 1</button>
           <button id="btn-quit" class="btn ghost">Title Screen</button>
         </div>

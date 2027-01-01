@@ -1,3 +1,5 @@
+import type { SavedStatsSnapshot } from './SaveState';
+
 export class SessionStats {
   public score = 0;
   public combo = 0;
@@ -60,5 +62,36 @@ export class SessionStats {
 
   public getTotalMoves(): number {
     return this.punches + this.weaponSlashes + this.kicks + this.squats + this.dodges + this.blocks;
+  }
+
+  public toSnapshot(): SavedStatsSnapshot {
+    return {
+      score: this.score,
+      combo: this.combo,
+      maxCombo: this.maxCombo,
+      punches: this.punches,
+      weaponSlashes: this.weaponSlashes,
+      kicks: this.kicks,
+      squats: this.squats,
+      blocks: this.blocks,
+      dodges: this.dodges,
+      boardsBroken: this.boardsBroken,
+      aliensDefeated: this.aliensDefeated,
+      mandarinHits: this.mandarinHits,
+      orbsReflected: this.orbsReflected,
+      qiWaves: this.qiWaves,
+      envelopesCollected: this.envelopesCollected,
+      damageTaken: this.damageTaken,
+    };
+  }
+
+  public loadSnapshot(snap: Partial<SavedStatsSnapshot>): void {
+    this.reset();
+    for (const key of Object.keys(this.toSnapshot()) as Array<keyof SavedStatsSnapshot>) {
+      const val = snap[key];
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        this[key] = val;
+      }
+    }
   }
 }

@@ -24,6 +24,15 @@ import {
   type QuizQuestion,
 } from '../logic/MandarinDeck';
 import type { MotionSensitivity } from '../logic/MotionClassifier';
+import {
+  clearRunFromStorage,
+  formatResumeSummary,
+  loadPrefsFromStorage,
+  loadRunFromStorage,
+  savePrefsToStorage,
+  saveRunToStorage,
+  type SavedRunState,
+} from '../logic/SaveState';
 import { SessionStats } from '../logic/SessionStats';
 import { STUDENT_LIST, STUDENT_PROFILES, type StudentId } from '../logic/StudentProfiles';
 import {
@@ -80,6 +89,7 @@ export class GameApp {
   private quizAnswered = false;
   private quizShowHint = false;
   private scrollPlayTimer: number | null = null;
+  private autosaveTimer = 0;
 
   private mode: GameMode = 'title';
   private studentId: StudentId = 'hugo';
@@ -220,12 +230,48 @@ export class GameApp {
     this.studio.setActivePlayer(this.studentId);
     this.studentRig.setStudent(this.studentId);
 
+    // Load saved user preferences before rendering controls
+    const prefs = loadPrefsFromStorage();
+    if (prefs) {
+      this.studentId = prefs.studentId;
+      this.subs = { ...prefs.subs };
+      this.workoutIntensity = prefs.workoutIntensity;
+      this.audio.setMuted(prefs.muted);
+      const setChecked = (id: string, val: boolean) => {
+        const el = document.getElementById(id) as HTMLInputElement | null;
+        if (el) el.checked = val;
+      };
+      setChecked('tog-hanzi', this.subs.hanzi);
+      setChecked('tog-pinyin', this.subs.pinyin);
+      setChecked('tog-en', this.subs.en);
+      const intEl = document.getElementById('tog-intensity') as HTMLSelectElement | null;
+      if (intEl) intEl.value = this.workoutIntensity;
+      const muteEl = document.getElementById('btn-mute');
+      if (muteEl) muteEl.textContent = prefs.muted ? '🔇' : '🔊';
+      this.studio.setActivePlayer(this.studentId);
+      this.studentRig.setStudent(this.studentId);
+    }
+
     this.bindUI();
     this.bindInputs();
     this.renderStudentCards();
     this.renderWeaponBar();
     this.syncGalleryCountLabels();
     this.exposeDebugHandle();
+
+    // Auto-save whenever the player refreshes, closes, or switches tabs
+    window.addEventListener('beforeunload', () => this.saveCheckpoint());
+    window.addEventListener('pagehide', () => this.saveCheckpoint());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.saveCheckpoint();
+    });
+
+    // If a valid mid-run save exists, restore it straight into Paused mode
+    const saved = loadRunFromStorage();
+    this.refreshResumeButton(saved);
+    if (saved) {
+      this.restoreFromSave(saved, true);
+    }
 
     // Handle ?fast=1 optional query param
     window.addEventListener('resize', () => this.onResize());
@@ -269,6 +315,7 @@ export class GameApp {
         quizPoints: this.quizPoints,
       }),
       skipPhase: () => this.skipPhase(),
+      saveNow: () => this.saveCheckpoint(),
       grantFullQi: () => { this.qi = 100; this.updateHud(); },
       startWebcamDemo: () => {
         this.webcam.startSyntheticDemo();
@@ -331,6 +378,16 @@ export class GameApp {
   }
 
   private bindUI(): void {
+    document.getElementById('btn-resume-save')?.addEventListener('click', () => {
+      const saved = loadRunFromStorage();
+      if (!saved) {
+        this.refreshResumeButton(null);
+        this.toast('No saved run found.');
+        return;
+      }
+      this.audio.unlock();
+      this.restoreFromSave(saved, false);
+    });
     document.getElementById('btn-start')?.addEventListener('click', () => {
       this.audio.unlock();
       this.startGame();
@@ -389,11 +446,19 @@ export class GameApp {
       const next = !this.audio.isMuted();
       this.audio.setMuted(next);
       (e.currentTarget as HTMLElement).textContent = next ? '🔇' : '🔊';
+      this.persistPrefs();
     });
     document.getElementById('btn-cam')?.addEventListener('click', () => {
       this.thirdPerson = !this.thirdPerson;
       this.toast(this.thirdPerson ? '3rd-Person Hero Camera' : '1st-Person Kung Fu POV');
     });
+    const doSaveAndReload = () => {
+      this.saveCheckpoint();
+      this.toast('💾 Spot saved — reloading...');
+      window.setTimeout(() => window.location.reload(), 120);
+    };
+    document.getElementById('btn-save-refresh')?.addEventListener('click', doSaveAndReload);
+    document.getElementById('btn-save-reload')?.addEventListener('click', doSaveAndReload);
     document.getElementById('btn-skip-phase')?.addEventListener('click', () => this.skipPhase());
     document.getElementById('btn-pause')?.addEventListener('click', () => this.togglePause());
     document.getElementById('btn-resume')?.addEventListener('click', () => this.togglePause());
@@ -407,6 +472,7 @@ export class GameApp {
       const el = document.getElementById(id) as HTMLInputElement | null;
       el?.addEventListener('change', () => {
         this.subs[key] = el.checked;
+        this.persistPrefs();
         this.updateHud();
       });
     };
@@ -417,6 +483,7 @@ export class GameApp {
     const intEl = document.getElementById('tog-intensity') as HTMLSelectElement | null;
     intEl?.addEventListener('change', () => {
       this.workoutIntensity = intEl.value === 'desk' ? 'desk' : 'active';
+      this.persistPrefs();
     });
   }
 
@@ -443,6 +510,7 @@ export class GameApp {
         this.studentRig.setStudent(s.id);
         this.audio.unlock();
         this.audio.playVoice(s.voiceKey);
+        this.persistPrefs();
         this.renderStudentCards();
       });
       wrap.appendChild(card);
@@ -607,7 +675,10 @@ export class GameApp {
     this.bossStrafeTimer = 3.2;
     this.lastComboMilestone = 0;
     this.hurtFlashTimer = 0;
+    this.autosaveTimer = 0;
     this.stopScrollPlayAll();
+    clearRunFromStorage();
+    this.refreshResumeButton(null);
     this.stats.reset();
     this.mandarin.reset();
 
@@ -640,18 +711,152 @@ export class GameApp {
     this.audio.setIntensity('calm');
     document.getElementById('hud')?.classList.add('hidden');
     document.getElementById('screen-pause')?.classList.add('hidden');
+    document.getElementById('pause-subtitle')?.classList.add('hidden');
     document.getElementById('screen-debrief')?.classList.add('hidden');
     document.getElementById('screen-title')?.classList.remove('hidden');
+    this.refreshResumeButton(loadRunFromStorage());
     this.webcam.setPreviewVisible(this.webcam.isActive());
   }
 
+  private persistPrefs(): void {
+    savePrefsToStorage({
+      studentId: this.studentId,
+      subs: { ...this.subs },
+      workoutIntensity: this.workoutIntensity,
+      muted: this.audio.isMuted(),
+    });
+  }
+
+  private refreshResumeButton(saved: SavedRunState | null): void {
+    const btn = document.getElementById('btn-resume-save');
+    if (!btn) return;
+    if (saved) {
+      btn.textContent = `▶ RESUME (${formatResumeSummary(saved)})`;
+      btn.classList.remove('hidden');
+    } else {
+      btn.classList.add('hidden');
+    }
+  }
+
+  public saveCheckpoint(): void {
+    if ((this.mode !== 'playing' && this.mode !== 'paused') || this.elapsed <= 0.5 || this.elapsed >= 299 || this.hp <= 0) {
+      return;
+    }
+    const state: SavedRunState = {
+      version: 1,
+      savedAt: Date.now(),
+      studentId: this.studentId,
+      elapsed: this.elapsed,
+      hp: this.hp,
+      qi: this.qi,
+      lane: this.lane,
+      activeWeapon: this.activeWeapon,
+      thirdPerson: this.thirdPerson,
+      stats: this.stats.toSnapshot(),
+      mandarinMastery: this.mandarin.getAllMastery(),
+      enemies: this.enemies
+        .filter((e) => !e.state.dead && e.state.hp > 0)
+        .map((e) => ({
+          kind: e.state.kind,
+          lane: e.state.lane,
+          z: e.state.z,
+          hp: e.state.hp,
+          maxHp: e.state.maxHp,
+          shieldHp: e.state.shieldHp,
+          staggerSec: e.state.staggerSec,
+        })),
+    };
+    if (saveRunToStorage(state)) {
+      this.refreshResumeButton(state);
+    }
+  }
+
+  private restoreFromSave(saved: SavedRunState, startPaused: boolean): void {
+    this.clearEntities();
+    this.studentId = saved.studentId;
+    this.elapsed = saved.elapsed;
+    this.hp = saved.hp;
+    this.qi = saved.qi;
+    this.lane = saved.lane;
+    this.targetX = laneToX(saved.lane);
+    this.posture = 'standing';
+    this.activeWeapon = 'broadsword';
+    this.unlockedWeapons = getUnlockedWeaponsForLevel(1);
+    this.thirdPerson = saved.thirdPerson;
+    this.stats.loadSnapshot(saved.stats);
+    this.mandarin.restoreMastery(saved.mandarinMastery);
+    this.lastComboMilestone = Math.floor(this.stats.combo / 5) * 5;
+    this.autosaveTimer = 0;
+
+    const phase = getPhaseAtTime(this.elapsed);
+    this.currentPhaseIdx = phase.index;
+    this.coachText = phase.subtitle;
+    this.coachZh = phase.hanzi;
+    this.coachPy = phase.pinyin;
+
+    this.studio.setActivePlayer(this.studentId);
+    this.studio.setPortalOpen(phase.portalOpen);
+    this.studio.setUnlockedRackVisibility(this.unlockedWeapons);
+    this.studentRig.setStudent(this.studentId);
+    this.studentRig.setWeapon('broadsword');
+    this.masterSong.setHoldingBoard(phase.kind === 'warmup');
+    this.audio.setIntensity(phase.kind === 'boss_xingba' ? 'boss' : phase.portalOpen ? 'combat' : 'calm');
+
+    for (const se of saved.enemies) {
+      const e = spawnEnemy(this.nextEntityId++, se.kind, se.lane);
+      e.state.z = se.z;
+      e.state.hp = se.hp;
+      e.state.maxHp = se.maxHp;
+      e.state.shieldHp = se.shieldHp;
+      e.state.staggerSec = se.staggerSec;
+      e.group.position.set(laneToX(se.lane), 0, se.z);
+      if (e.shieldMesh) e.shieldMesh.visible = se.shieldHp > 0;
+      const frac = Math.max(0.01, se.hp / se.maxHp);
+      e.hpBarFill.scale.x = frac;
+      this.scene.add(e.group);
+      this.enemies.push(e);
+    }
+
+    document.getElementById('screen-title')?.classList.add('hidden');
+    document.getElementById('screen-debrief')?.classList.add('hidden');
+    document.getElementById('hud')?.classList.remove('hidden');
+
+    this.renderStudentCards();
+    this.renderWeaponBar();
+    this.updateHud();
+    this.webcam.setPreviewVisible(this.webcam.isActive());
+
+    const sub = document.getElementById('pause-subtitle');
+    if (startPaused) {
+      this.mode = 'paused';
+      if (sub) {
+        sub.textContent = `Saved spot restored (${formatResumeSummary(saved)}) — click Resume to continue!`;
+        sub.classList.remove('hidden');
+      }
+      document.getElementById('screen-pause')?.classList.remove('hidden');
+    } else {
+      this.mode = 'playing';
+      sub?.classList.add('hidden');
+      document.getElementById('screen-pause')?.classList.add('hidden');
+      this.audio.unlock();
+      this.audio.startMusic();
+      this.lastFrameTime = performance.now();
+    }
+  }
+
   private togglePause(): void {
+    const sub = document.getElementById('pause-subtitle');
     if (this.mode === 'playing') {
       this.mode = 'paused';
+      this.saveCheckpoint();
+      sub?.classList.add('hidden');
       document.getElementById('screen-pause')?.classList.remove('hidden');
     } else if (this.mode === 'paused') {
       this.mode = 'playing';
+      sub?.classList.add('hidden');
       document.getElementById('screen-pause')?.classList.add('hidden');
+      this.audio.unlock();
+      this.audio.startMusic();
       this.lastFrameTime = performance.now();
     }
   }
@@ -721,6 +926,7 @@ export class GameApp {
     }
 
     this.renderWeaponBar();
+    this.saveCheckpoint();
   }
 
   private equipWeapon(id: WeaponId): void {
@@ -1122,6 +1328,8 @@ export class GameApp {
   private finishLevel(won: boolean): void {
     this.mode = won ? 'victory' : 'defeat';
     this.audio.stopMusic();
+    clearRunFromStorage();
+    this.refreshResumeButton(null);
     this.webcam.setPreviewVisible(false);
     document.getElementById('hud')?.classList.add('hidden');
     const debrief = document.getElementById('screen-debrief')!;
@@ -1395,6 +1603,11 @@ export class GameApp {
 
   private updatePlaying(dt: number): void {
     this.elapsed += dt;
+    this.autosaveTimer += dt;
+    if (this.autosaveTimer >= 2.0) {
+      this.autosaveTimer = 0;
+      this.saveCheckpoint();
+    }
     if (this.elapsed >= LEVEL_1_EPISODE.totalDurationSec) {
       this.finishLevel(true);
       return;
