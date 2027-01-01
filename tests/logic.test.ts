@@ -62,12 +62,17 @@ describe('EpisodeCatalog Level 1', () => {
     expect(sum).toBe(300);
   });
 
-  test('fast Level 1 pacing has 18s warmup and only Broadsword unlocked', () => {
+  test('Level 1 starts unarmed (Punches & Kicks) and unlocks Broadsword in Phase 4', () => {
     expect(getPhaseAtTime(5).kind).toBe('warmup');
-    expect(getPhaseAtTime(22).kind).toBe('scouts');
+    expect(getPhaseAtTime(5).unlockWeapons).toEqual([]);
+    expect(getPhaseAtTime(25).kind).toBe('scouts');
+    expect(getPhaseAtTime(25).unlockWeapons).toEqual([]);
     expect(getPhaseAtTime(90).kind).toBe('imps_deflect');
-    expect(getPhaseAtTime(160).kind).toBe('bruiser_rush');
-    expect(getPhaseAtTime(240).kind).toBe('boss_xingba');
+    expect(getPhaseAtTime(90).unlockWeapons).toEqual([]);
+    expect(getPhaseAtTime(140).kind).toBe('bruiser_rush');
+    expect(getPhaseAtTime(140).unlockWeapons).toEqual(['broadsword']);
+    expect(getPhaseAtTime(220).kind).toBe('boss_xingba');
+    expect(getPhaseAtTime(220).unlockWeapons).toEqual(['broadsword']);
     expect(getPhaseAtTime(290).kind).toBe('cooldown');
     expect(WEAPON_ORDER).toEqual(['broadsword', 'fan', 'staff']);
     expect(getUnlockedWeaponsForLevel(1)).toEqual(['broadsword']);
@@ -76,8 +81,8 @@ describe('EpisodeCatalog Level 1', () => {
   });
 
   test('skip helper advances to exact next phase start', () => {
-    expect(getNextPhaseStartTime(10)).toBe(18);
-    expect(getNextPhaseStartTime(45)).toBe(80);
+    expect(getNextPhaseStartTime(10)).toBe(20);
+    expect(getNextPhaseStartTime(45)).toBe(75);
     expect(getNextPhaseStartTime(290)).toBe(300);
   });
 
@@ -144,6 +149,17 @@ describe('CombatRules & Weapons', () => {
     expect(slashRes.critical).toBe(true);
     expect(slashRes.damage).toBe(Math.round(WEAPON_CATALOG.broadsword.damage * WEAPON_CATALOG.broadsword.critMultiplier));
     expect(bruiser.hp).toBe(hpBefore - slashRes.damage);
+  });
+
+  test('unarmed fists hit same lane and defeat rebalanced 48 HP scout in 2 crisp punches', () => {
+    const scout = makeEnemy({ kind: 'scout', lane: 0, z: 0.4, hp: 48, maxHp: 48 });
+    const side = makeEnemy({ kind: 'scout', lane: 1, z: 0.4, hp: 48, maxHp: 48 });
+    expect(canHitEnemy(0, scout, 'fists', false)).toBe(true);
+    expect(canHitEnemy(0, side, 'fists', false)).toBe(false);
+    const p1 = resolveStrike(scout, 'fists');
+    expect(p1.killed).toBe(false);
+    const p2 = resolveStrike(scout, 'fists');
+    expect(p2.killed).toBe(true);
   });
 
   test('squat (mabu) dodges high beam and charges Qi', () => {

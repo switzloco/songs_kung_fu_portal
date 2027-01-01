@@ -38,7 +38,6 @@ import {
 import { SessionStats } from '../logic/SessionStats';
 import { STUDENT_LIST, STUDENT_PROFILES, type StudentId } from '../logic/StudentProfiles';
 import {
-  getUnlockedWeaponsForLevel,
   WEAPON_CATALOG,
   WEAPON_ORDER,
   type WeaponId,
@@ -108,8 +107,8 @@ export class GameApp {
   private lane: LaneIndex = 0;
   private targetX = 0;
   private posture: Posture = 'standing';
-  private activeWeapon: WeaponId = 'broadsword';
-  private unlockedWeapons: WeaponId[] = getUnlockedWeaponsForLevel(1);
+  private activeWeapon: WeaponId = 'fists';
+  private unlockedWeapons: WeaponId[] = [];
   private attackCooldown = 0;
   private spawnCooldown = 0.7;
   private bossStrafeTimer = 3.2;
@@ -262,6 +261,11 @@ export class GameApp {
     this.syncGalleryCountLabels();
     this.exposeDebugHandle();
 
+    // Auto-unlock audio on the very first user gesture anywhere in the app
+    const unlockOnce = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlockOnce, { once: true });
+    window.addEventListener('keydown', unlockOnce, { once: true });
+
     // Auto-save whenever the player refreshes, closes, or switches tabs
     window.addEventListener('beforeunload', () => this.saveCheckpoint());
     window.addEventListener('pagehide', () => this.saveCheckpoint());
@@ -373,6 +377,27 @@ export class GameApp {
       },
       triggerVictory: () => this.finishLevel(true),
       startLevel: (n: 1 | 2) => this.startGame(n),
+      damagePlayer: (dmg: number) => this.applyPlayerDamage(dmg, 0.3, true),
+      spawnTestOrb: (lane: LaneIndex = 0, z = 2.4) => {
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 12, 10),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e }),
+        );
+        orb.position.set(laneToX(lane), 1.15, z);
+        this.scene.add(orb);
+        this.projectiles.push({
+          mesh: orb,
+          lane,
+          x: laneToX(lane),
+          y: 1.15,
+          z,
+          velZ: 9.5,
+          fromPlayer: false,
+          isFanWave: false,
+          damage: 10,
+          dead: false,
+        });
+      },
     };
   }
 
@@ -628,6 +653,7 @@ export class GameApp {
         this.thirdPerson = !this.thirdPerson;
         this.toast(this.thirdPerson ? '3rd-Person Hero Cam' : '1st-Person Kung Fu POV');
       } else if (code === 'BracketRight') this.skipPhase();
+      else if (code === 'Digit0') this.equipWeapon('fists');
       else if (code === 'Digit1') this.equipWeapon('broadsword');
       else if (code === 'Digit2') this.equipWeapon('fan');
       else if (code === 'Digit3') this.equipWeapon('staff');
@@ -708,8 +734,9 @@ export class GameApp {
     this.lane = 0;
     this.targetX = 0;
     this.posture = 'standing';
-    this.unlockedWeapons = getUnlockedWeaponsForLevel(this.levelNumber);
-    this.activeWeapon = this.levelNumber === 2 ? 'fan' : 'broadsword';
+    const firstPhase = getPhaseAtTime(0, this.getEpisode());
+    this.unlockedWeapons = [...firstPhase.unlockWeapons];
+    this.activeWeapon = this.levelNumber === 2 ? 'fan' : 'fists';
     this.boardReady = true;
     this.boardRespawnTimer = 0;
     this.spawnCooldown = 0.65;
@@ -825,10 +852,14 @@ export class GameApp {
     this.lane = saved.lane;
     this.targetX = laneToX(saved.lane);
     this.posture = 'standing';
-    this.unlockedWeapons = getUnlockedWeaponsForLevel(this.levelNumber);
-    this.activeWeapon = this.unlockedWeapons.includes(saved.activeWeapon)
-      ? saved.activeWeapon
-      : this.unlockedWeapons[0];
+    const phase = getPhaseAtTime(saved.elapsed, this.getEpisode());
+    this.unlockedWeapons = [...phase.unlockWeapons];
+    this.activeWeapon =
+      saved.activeWeapon === 'fists' || this.unlockedWeapons.includes(saved.activeWeapon)
+        ? saved.activeWeapon
+        : this.levelNumber === 2
+          ? 'fan'
+          : 'fists';
     this.thirdPerson = saved.thirdPerson;
     this.stats.loadSnapshot(saved.stats);
     this.mandarin.setWordPool(getMandarinWordsForLevel(this.levelNumber));
@@ -836,7 +867,6 @@ export class GameApp {
     this.lastComboMilestone = Math.floor(this.stats.combo / 5) * 5;
     this.autosaveTimer = 0;
 
-    const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
     this.currentPhaseIdx = phase.index;
     this.coachText = phase.subtitle;
     this.coachZh = phase.hanzi;
@@ -928,9 +958,19 @@ export class GameApp {
     if (phase.index === this.currentPhaseIdx) return;
     this.currentPhaseIdx = phase.index;
 
-    this.unlockedWeapons = getUnlockedWeaponsForLevel(this.levelNumber);
+    const prevUnlocked = new Set(this.unlockedWeapons);
+    this.unlockedWeapons = [...phase.unlockWeapons];
     this.studio.setUnlockedRackVisibility(this.unlockedWeapons);
     this.studio.setPortalOpen(phase.portalOpen);
+
+    // Auto-equip Broadsword the moment Master Song unlocks it in Phase 4!
+    if (!prevUnlocked.has('broadsword') && this.unlockedWeapons.includes('broadsword') && this.levelNumber === 1) {
+      this.activeWeapon = 'broadsword';
+      this.studentRig.setWeapon('broadsword');
+      this.audio.sfxSuccess();
+      this.audio.sfxBroadsword(this.stats.combo);
+      this.spawnBannerPop('BROADSWORD UNLOCKED!', '刀 dāo EQUIPPED! SMASH SHIELDS!');
+    }
 
     this.coachText = phase.subtitle;
     this.coachZh = phase.hanzi;
@@ -974,8 +1014,8 @@ export class GameApp {
       );
       const boss = spawnEnemy(this.nextEntityId++, 'boss', 0);
       if (this.levelNumber === 2) {
-        boss.state.maxHp = 520;
-        boss.state.hp = 520;
+        boss.state.maxHp = 480;
+        boss.state.hp = 480;
         boss.state.shieldHp = 100;
         boss.baseSpeed = 1.65;
       }
@@ -999,9 +1039,11 @@ export class GameApp {
 
   private equipWeapon(id: WeaponId): void {
     const w = WEAPON_CATALOG[id];
-    if (!this.unlockedWeapons.includes(id)) {
+    if (id !== 'fists' && !this.unlockedWeapons.includes(id)) {
       this.audio.sfxHurt();
-      if (id === 'fan') {
+      if (id === 'broadsword') {
+        this.toast('🔒 刀 Dāo (Broadsword) unlocks in Phase 4 — fight with Punches (拳) & Kicks (踢) first!');
+      } else if (id === 'fan') {
         this.toast('🔒 扇 Shàn (Kung Fu Fan) unlocks in Level 2 — master the Broadsword first!');
       } else {
         this.toast(`🔒 ${w.hanzi} ${w.pinyin} (${w.name}) unlocks in Level ${w.unlockLevel}!`);
@@ -1011,10 +1053,18 @@ export class GameApp {
     this.activeWeapon = id;
     this.studentRig.setWeapon(id);
     this.audio.playVoice(w.voiceKey, false);
-    this.mandarin.markPracticed(id === 'staff' ? 'gun' : id === 'fan' ? 'shan' : 'dao');
+    this.mandarin.markPracticed(
+      id === 'staff' ? 'gun' : id === 'fan' ? 'shan' : id === 'broadsword' ? 'dao' : 'quan',
+    );
     this.renderWeaponBar();
     this.checkMandarinTrigger(
-      id === 'staff' ? 'weapon_staff' : id === 'fan' ? 'weapon_fan' : 'weapon_broadsword',
+      id === 'staff'
+        ? 'weapon_staff'
+        : id === 'fan'
+          ? 'weapon_fan'
+          : id === 'broadsword'
+            ? 'weapon_broadsword'
+            : 'punch',
     );
   }
 
@@ -1098,6 +1148,27 @@ export class GameApp {
     }
   }
 
+  private applyPlayerDamage(amount: number, shake: number, breakCombo: boolean): boolean {
+    if (amount <= 0 || this.mode !== 'playing') return false;
+    this.hp = Math.max(0, this.hp - amount);
+    this.stats.damageTaken += amount;
+    if (breakCombo) {
+      this.stats.breakCombo();
+      this.lastComboMilestone = 0;
+    }
+    this.audio.sfxHurt();
+    this.triggerHurtFlash();
+    this.fx.addShake(shake);
+    this.updateHud();
+    if (this.hp <= 0) {
+      this.audio.sfxDefeat();
+      this.clearEntities();
+      this.finishLevel(false);
+      return true;
+    }
+    return false;
+  }
+
   private triggerHurtFlash(): void {
     this.hurtFlashTimer = 0.28;
     document.getElementById('damage-vignette')?.classList.add('flash');
@@ -1143,25 +1214,26 @@ export class GameApp {
     this.attackCooldown = spec.cooldownSec / student.speedBonus;
     this.studentRig.triggerPunch(side);
 
-    this.stats.weaponSlashes += 1;
-    this.fx.spawnSlashArc(
-      new THREE.Vector3(laneToX(this.lane), 1.32, 0.95),
-      spec.colorInt,
-      isHeavy ? 0.85 : (side ?? 1) * 0.55,
-    );
-    if (this.activeWeapon === 'staff') {
-      this.audio.sfxStaff();
-      this.mandarin.markPracticed('gun');
-      this.checkMandarinTrigger('weapon_staff');
-    } else if (this.activeWeapon === 'fan') {
-      this.audio.sfxFan(this.stats.combo);
-      this.mandarin.markPracticed('shan');
-      this.mandarin.markPracticed('feng');
-      this.checkMandarinTrigger('weapon_fan');
+    if (this.activeWeapon === 'fists') {
+      this.stats.punches += 1;
+      this.audio.sfxPunch(this.stats.combo);
+      this.mandarin.markPracticed('quan');
     } else {
-      this.audio.sfxBroadsword(this.stats.combo);
-      this.mandarin.markPracticed('dao');
-      this.checkMandarinTrigger('weapon_broadsword');
+      this.stats.weaponSlashes += 1;
+      if (this.activeWeapon === 'staff') {
+        this.audio.sfxStaff();
+        this.mandarin.markPracticed('gun');
+        this.checkMandarinTrigger('weapon_staff');
+      } else if (this.activeWeapon === 'fan') {
+        this.audio.sfxFan(this.stats.combo);
+        this.mandarin.markPracticed('shan');
+        this.mandarin.markPracticed('feng');
+        this.checkMandarinTrigger('weapon_fan');
+      } else {
+        this.audio.sfxBroadsword(this.stats.combo);
+        this.mandarin.markPracticed('dao');
+        this.checkMandarinTrigger('weapon_broadsword');
+      }
     }
     this.checkMandarinTrigger('punch');
 
@@ -1191,15 +1263,26 @@ export class GameApp {
       }
     }
 
-    // Heavy Broadsword slash or Fan wind waves (Fan heavy unleashes a 3-lane Hurricane Gust!)
+    // Spawn arc visual right after strike audio
+    this.fx.spawnSlashArc(
+      new THREE.Vector3(laneToX(this.lane), 1.32, 0.95),
+      spec.colorInt,
+      isHeavy ? 0.85 : (side ?? 1) * 0.55,
+    );
+
+    // Heavy Broadsword slash, Golden Qi Palm Wave (Fists), or Fan wind waves
     if (isHeavy || spec.firesProjectile) {
       const waveLanes: LaneIndex[] =
         this.activeWeapon === 'fan' && isHeavy ? [-1, 0, 1] : [this.lane];
-      const waveColor = this.activeWeapon === 'fan' ? 0xfb7185 : 0xfb923c;
-      const waveVel = this.activeWeapon === 'fan' ? (isHeavy ? -19.5 : -18.5) : -15.5;
+      const waveColor =
+        this.activeWeapon === 'fan' ? 0xfb7185 : this.activeWeapon === 'fists' ? 0x38bdf8 : 0xfb923c;
+      const waveVel =
+        this.activeWeapon === 'fan' ? (isHeavy ? -19.5 : -18.5) : this.activeWeapon === 'fists' ? -16.5 : -15.5;
       if (this.activeWeapon === 'fan' && isHeavy) {
         this.fx.spawnCalloutSprite(new THREE.Vector3(laneToX(this.lane), 1.65, 0.9), '风!', 'HURRICANE!', '#fb7185');
         this.spawnBannerPop('HURRICANE FAN!', '狂风! fēng • 3-LANE GUST!');
+      } else if (this.activeWeapon === 'fists' && isHeavy) {
+        this.fx.spawnCalloutSprite(new THREE.Vector3(laneToX(this.lane), 1.55, 0.9), '气掌!', 'QI PALM!', '#38bdf8');
       }
       for (const wLane of waveLanes) {
         const wave = new THREE.Mesh(
@@ -1322,9 +1405,9 @@ export class GameApp {
       this.fx.spawnBurst(pos, isKick ? 0xfacc15 : 0x7dd3fc, 8, 3.8);
       this.fx.spawnCalloutSprite(
         pos,
-        isKick ? '踢!' : '砍!',
+        isKick ? '踢!' : this.activeWeapon === 'fists' ? '拳!' : this.activeWeapon === 'fan' ? '扇!' : '砍!',
         `-${res.damage}`,
-        isKick ? '#facc15' : '#fde68a',
+        isKick ? '#facc15' : this.activeWeapon === 'fists' ? '#38bdf8' : this.activeWeapon === 'fan' ? '#fb7185' : '#fde68a',
       );
       this.fx.addShake(isKick ? 0.2 : 0.1);
     }
@@ -1418,16 +1501,21 @@ export class GameApp {
     clearRunFromStorage();
     this.refreshResumeButton(null);
     this.webcam.setPreviewVisible(false);
+    document.getElementById('toast-bar')?.classList.remove('show');
     document.getElementById('hud')?.classList.add('hidden');
     const debrief = document.getElementById('screen-debrief')!;
     debrief.classList.remove('hidden');
 
     const rank = computeRank(this.stats.score, this.stats.maxCombo, this.hp);
-    document.getElementById('debrief-title')!.textContent = won
+    const titleEl = document.getElementById('debrief-title')!;
+    titleEl.classList.toggle('defeat', !won);
+    titleEl.textContent = won
       ? this.levelNumber === 2
         ? 'LEVEL 2 COMPLETE — WIND CALMED!'
         : 'LEVEL 1 COMPLETE — MIRROR SEALED!'
-      : 'GOOD EFFORT — TRY AGAIN!';
+      : 'DEFEATED — TRY AGAIN! • 再接再厉!';
+    const replayBtn = document.getElementById('btn-debrief-replay');
+    if (replayBtn) replayBtn.textContent = won ? 'Play Again' : 'Try Again';
     document.getElementById('btn-debrief-next-level')?.classList.toggle('hidden', !(won && this.levelNumber === 1));
     document.getElementById('debrief-rank')!.textContent = rank;
     document.getElementById('debrief-score')!.textContent = this.stats.score.toLocaleString();
@@ -1841,22 +1929,16 @@ export class GameApp {
             } else {
               const res = resolveEnemyAttackAgainstPlayer(atk, this.lane, e.state.lane, this.posture);
               if (res.outcome === 'hit') {
-                this.hp = Math.max(0, this.hp - res.damage);
-                this.stats.damageTaken += res.damage;
-                this.stats.breakCombo();
-                this.lastComboMilestone = 0;
-                this.audio.sfxHurt();
-                this.triggerHurtFlash();
-                this.fx.addShake(0.32);
-                if (this.hp <= 0) {
-                  this.finishLevel(false);
-                  return;
-                }
+                if (this.applyPlayerDamage(res.damage, 0.32, true)) return;
+              } else if (res.outcome === 'blocked') {
+                this.qi = Math.min(100, this.qi + res.qiGain);
+                if (this.applyPlayerDamage(res.damage, 0.12, false)) return;
+                this.spawnBannerPop('BLOCKED! 挡!', `+${res.qiGain} Qi`);
               } else {
                 this.qi = Math.min(100, this.qi + res.qiGain);
                 this.stats.addHit(90);
                 this.spawnBannerPop(
-                  res.outcome === 'dodged_squat' ? 'SQUAT DODGE!' : res.outcome === 'blocked' ? 'BLOCKED! 挡!' : 'NICE DODGE!',
+                  res.outcome === 'dodged_squat' ? 'SQUAT DODGE!' : 'NICE DODGE!',
                   `+${res.qiGain} Qi`,
                 );
               }
@@ -1893,18 +1975,15 @@ export class GameApp {
         if (p.z < -5.5) p.dead = true;
       } else if (p.z >= 2.55) {
         const res = resolveEnemyAttackAgainstPlayer('plasma_orb', this.lane, p.lane, this.posture);
+        p.dead = true;
         if (res.outcome === 'hit') {
-          this.hp = Math.max(0, this.hp - res.damage);
-          this.stats.damageTaken += res.damage;
-          this.stats.breakCombo();
-          this.lastComboMilestone = 0;
-          this.audio.sfxHurt();
-          this.triggerHurtFlash();
-          this.fx.addShake(0.25);
+          if (this.applyPlayerDamage(res.damage, 0.25, true)) return;
+        } else if (res.outcome === 'blocked') {
+          this.qi = Math.min(100, this.qi + res.qiGain);
+          if (this.applyPlayerDamage(res.damage, 0.1, false)) return;
         } else {
           this.qi = Math.min(100, this.qi + res.qiGain);
         }
-        p.dead = true;
       }
     }
 

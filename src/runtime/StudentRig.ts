@@ -21,7 +21,7 @@ export class StudentRig {
   private leftWeaponMount = new THREE.Group();
   private weaponMount = new THREE.Group();
   private currentWeaponMesh: THREE.Group | null = null;
-  private currentWeaponId: WeaponId = 'broadsword';
+  private currentWeaponId: WeaponId = 'fists';
 
   private bodyTorso = new THREE.Mesh();
   private bodySash = new THREE.Mesh();
@@ -87,7 +87,7 @@ export class StudentRig {
     this.kickFoot.visible = false;
 
     this.povGroup.add(this.leftHand, this.rightHand, this.kickFoot);
-    this.setWeapon('broadsword');
+    this.setWeapon('fists');
   }
 
   private buildThirdPersonBody(): void {
@@ -129,10 +129,14 @@ export class StudentRig {
   }
 
   public setWeapon(id: WeaponId): void {
-    if (this.currentWeaponId === id && this.currentWeaponMesh) return;
+    if (this.currentWeaponId === id && (id === 'fists' || this.currentWeaponMesh)) return;
     this.currentWeaponId = id;
     this.leftWeaponMount.clear();
     this.weaponMount.clear();
+    if (id === 'fists') {
+      this.currentWeaponMesh = null;
+      return;
+    }
     const mesh = buildWeaponMesh(id);
     if (id === 'staff') {
       mesh.rotation.set(0.35, 0, Math.PI / 2.2);
@@ -187,21 +191,22 @@ export class StudentRig {
     const rp = this.punchSide > 0 ? pNorm : 0;
     const swingDir = this.comboStep === 1 ? -1 : 1;
 
+    const isFists = this.currentWeaponId === 'fists';
     this.leftHand.position.set(
-      THREE.MathUtils.damp(this.leftHand.position.x, -0.38 + guardBoost + lp * 0.14, 24, dt),
-      THREE.MathUtils.damp(this.leftHand.position.y, -0.31 + bob + guardBoost * 0.85 + lp * 0.10, 24, dt),
-      THREE.MathUtils.damp(this.leftHand.position.z, -0.62 - lp * 0.48, 28, dt),
+      THREE.MathUtils.damp(this.leftHand.position.x, -0.38 + guardBoost + lp * (isFists ? 0.22 : 0.14), 24, dt),
+      THREE.MathUtils.damp(this.leftHand.position.y, -0.31 + bob + guardBoost * 0.85 + lp * (isFists ? 0.18 : 0.10), 24, dt),
+      THREE.MathUtils.damp(this.leftHand.position.z, -0.62 - lp * (isFists ? 0.62 : 0.48), 28, dt),
     );
-    this.leftHand.rotation.set(0, 0, 0);
+    this.leftHand.rotation.set(0, 0, isFists ? -lp * 0.5 : 0);
     this.rightHand.position.set(
-      THREE.MathUtils.damp(this.rightHand.position.x, 0.38 - guardBoost - rp * 0.12 - sNorm * 0.38 * swingDir, 24, dt),
-      THREE.MathUtils.damp(this.rightHand.position.y, -0.31 + bob + guardBoost * 0.85 + sNorm * (this.comboStep === 2 ? 0.22 : 0.08), 24, dt),
-      THREE.MathUtils.damp(this.rightHand.position.z, -0.62 - rp * 0.44 - sNorm * 0.38, 28, dt),
+      THREE.MathUtils.damp(this.rightHand.position.x, 0.38 - guardBoost - rp * (isFists ? 0.22 : 0.12) - (isFists ? 0 : sNorm * 0.38 * swingDir), 24, dt),
+      THREE.MathUtils.damp(this.rightHand.position.y, -0.31 + bob + guardBoost * 0.85 + (isFists ? rp * 0.18 : sNorm * (this.comboStep === 2 ? 0.22 : 0.08)), 24, dt),
+      THREE.MathUtils.damp(this.rightHand.position.z, -0.62 - rp * (isFists ? 0.62 : 0.44) - (isFists ? 0 : sNorm * 0.38), 28, dt),
     );
     this.rightHand.rotation.set(
-      -sNorm * (this.comboStep === 2 ? 1.25 : 0.85),
-      sNorm * 1.15 * swingDir,
-      sNorm * 0.72 * swingDir,
+      isFists ? -rp * 0.25 : -sNorm * (this.comboStep === 2 ? 1.25 : 0.85),
+      isFists ? 0 : sNorm * 1.15 * swingDir,
+      isFists ? rp * 0.5 : sNorm * 0.72 * swingDir,
     );
     if (this.currentWeaponMesh) {
       if (this.currentWeaponId === 'fan') {

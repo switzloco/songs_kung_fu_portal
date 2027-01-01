@@ -239,8 +239,8 @@ export function createPickupMesh(kind: 'red_envelope' | 'jade_tea'): THREE.Group
 }
 
 export function spawnEnemy(id: number, kind: EnemyKind, lane: LaneIndex): ActiveEnemy {
-  const maxHp = kind === 'boss' ? 420 : kind === 'bruiser' ? 140 : kind === 'imp' ? 45 : 64;
-  const shieldHp = kind === 'bruiser' ? 60 : kind === 'boss' ? 80 : 0;
+  const maxHp = kind === 'boss' ? 380 : kind === 'bruiser' ? 130 : kind === 'imp' ? 36 : 48;
+  const shieldHp = kind === 'bruiser' ? 55 : kind === 'boss' ? 80 : 0;
   const state: CombatEnemyState = {
     id,
     kind,
@@ -262,7 +262,7 @@ export function spawnEnemy(id: number, kind: EnemyKind, lane: LaneIndex): Active
     state,
     ...built,
     attackTimer: 1.05 + Math.random() * 0.9,
-    baseSpeed: kind === 'boss' ? 1.45 : kind === 'imp' ? 3.40 : kind === 'bruiser' ? 2.15 : 2.85,
+    baseSpeed: kind === 'boss' ? 1.40 : kind === 'imp' ? 2.95 : kind === 'bruiser' ? 2.05 : 2.35,
     phase: Math.random() * Math.PI * 2,
     knockbackVel: new THREE.Vector3(),
     hitFlashTimer: 0,

@@ -590,6 +590,7 @@ h1 span { color: var(--cyan); }
 .stat-lbl { display: block; font-size: 10px; font-weight: 800; color: var(--muted); }
 .stat-val { font-size: 24px; font-weight: 900; }
 .stat-val.gold { color: var(--gold); }
+#debrief-title.defeat { color: #f87171; text-shadow: 0 0 22px rgba(239, 68, 68, 0.55); }
 .moves-line { font-size: 13px; color: #bae6fd; margin-bottom: 10px; }
 
 /* Mandarin Lightning Quiz */

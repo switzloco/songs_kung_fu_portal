@@ -1,4 +1,4 @@
-export type WeaponId = 'broadsword' | 'fan' | 'staff';
+export type WeaponId = 'fists' | 'broadsword' | 'fan' | 'staff';
 
 export interface WeaponSpec {
   id: WeaponId;
@@ -29,6 +29,30 @@ export interface WeaponSpec {
 export const WEAPON_ORDER: WeaponId[] = ['broadsword', 'fan', 'staff'];
 
 export const WEAPON_CATALOG: Record<WeaponId, WeaponSpec> = {
+  fists: {
+    id: 'fists',
+    slot: 0,
+    name: 'Fists & Kicks',
+    hanzi: '拳',
+    pinyin: 'quán',
+    en: 'Kung Fu Fists',
+    voiceKey: 'quan',
+    thumb: 'assets/concepts/hero_hugo_sash.png',
+    damage: 26,
+    heavyDamage: 40,
+    cooldownSec: 0.14,
+    rangeZ: 4.5,
+    laneSplash: 0,
+    breaksShield: false,
+    reflectsOrb: true,
+    firesProjectile: false,
+    critMultiplier: 1.55,
+    colorHex: '#38bdf8',
+    colorInt: 0x38bdf8,
+    shortHint: 'Fast Jab/Cross (Click/J), Snap Kick (Space/K), Qi Palm Wave (Right-Click/L)!',
+    unlockLevel: 1,
+    lockBadge: '',
+  },
   broadsword: {
     id: 'broadsword',
     slot: 1,
@@ -51,7 +75,7 @@ export const WEAPON_CATALOG: Record<WeaponId, WeaponSpec> = {
     colorInt: 0xff922b,
     shortHint: 'Fast steel cleave! Right-Click/Drag for wind wave & orb reflect!',
     unlockLevel: 1,
-    lockBadge: '',
+    lockBadge: '🔒 PHASE 4',
   },
   fan: {
     id: 'fan',

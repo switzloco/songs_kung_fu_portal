@@ -3,126 +3,120 @@ import * as THREE from 'three';
 export type CoachAnim = 'idle' | 'bow' | 'punch' | 'kick' | 'squat' | 'hold_board' | 'cheer';
 
 /**
- * Articulated 3D Master Song standing on the front-left mat near Mirror Station 2.
- * Inspired by Song's Kung Fu Studio: black tee with gold chest crest, black Kung Fu
- * pants, black athletic sneakers, short high-fade hair, warm encouraging posture.
- * Holds pine breaking boards during the 40s Warmup!
+ * Photorealistic animated Master Song standing on the front-left mat near Mirror Station 2.
+ * Uses our clean edge-feathered transparent studio cutout (`master_song_coach_cutout.png`)
+ * with grounded contact shadow, golden martial coaching ring, lively squash/stretch/lunge/cheer
+ * animations, and a painted wooden pine breaking board during Warmup!
  */
 export class MasterSongActor {
   public group = new THREE.Group();
-  private hips = new THREE.Group();
-  private torso = new THREE.Group();
-  private leftArm = new THREE.Group();
-  private rightArm = new THREE.Group();
-  private leftLeg = new THREE.Group();
-  private rightLeg = new THREE.Group();
-  private boardMesh: THREE.Mesh;
+  private bodyPivot = new THREE.Group();
+  private coachMesh: THREE.Mesh;
+  private auraRing: THREE.Mesh;
+  private boardMesh: THREE.Group;
 
   private anim: CoachAnim = 'idle';
   private animTimer = 0;
 
   constructor() {
-    this.group.position.set(-2.75, 0, -3.15);
-    this.group.rotation.y = 0.52;
+    this.group.position.set(-2.55, 0, -2.95);
+    this.group.rotation.y = 0.42;
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xefc098, roughness: 0.62 });
-    const shirtMat = new THREE.MeshStandardMaterial({ color: 0x191b22, roughness: 0.72 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.78 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe7bd54, metalness: 0.75, roughness: 0.28 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0x171412, roughness: 0.85 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1f222b, roughness: 0.6 });
-
-    this.hips.position.y = 0.92;
-    this.group.add(this.hips);
-
-    // Legs
-    this.leftLeg.position.set(-0.14, 0, 0);
-    this.rightLeg.position.set(0.14, 0, 0);
-    const legGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.80, 12);
-    const lLegMesh = new THREE.Mesh(legGeo, pantsMat);
-    lLegMesh.position.y = -0.40;
-    lLegMesh.castShadow = true;
-    const rLegMesh = lLegMesh.clone();
-    const shoeGeo = new THREE.BoxGeometry(0.13, 0.09, 0.24);
-    const lShoe = new THREE.Mesh(shoeGeo, shoeMat);
-    lShoe.position.set(0, -0.84, 0.05);
-    const rShoe = lShoe.clone();
-    this.leftLeg.add(lLegMesh, lShoe);
-    this.rightLeg.add(rLegMesh, rShoe);
-    this.hips.add(this.leftLeg, this.rightLeg);
-
-    // Torso
-    this.torso.position.y = 0.02;
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.26), shirtMat);
-    chest.position.y = 0.28;
-    chest.castShadow = true;
-    const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 14), goldMat);
-    crest.rotation.x = Math.PI / 2;
-    crest.position.set(0.11, 0.36, 0.135);
-    // Rounded shoulders, neck, and Kung Fu sash belt
-    const shoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), shirtMat);
-    shoulderL.position.set(-0.26, 0.50, 0);
-    const shoulderR = shoulderL.clone();
-    shoulderR.position.x = 0.26;
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.12, 12), skinMat);
-    neck.position.set(0, 0.60, 0);
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.28), pantsMat);
-    belt.position.set(0, 0.02, 0);
-    const beltKnot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.05), goldMat);
-    beltKnot.position.set(0, -0.05, 0.145);
-    this.torso.add(chest, crest, shoulderL, shoulderR, neck, belt, beltKnot);
-
-    // Head with clean high-fade haircut + expressive eyebrows
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 16), skinMat);
-    head.position.set(0, 0.75, 0);
-    head.castShadow = true;
-    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.25), hairMat);
-    hairTop.position.set(0, 0.89, -0.01);
-    const browGeo = new THREE.BoxGeometry(0.055, 0.014, 0.015);
-    const browL = new THREE.Mesh(browGeo, hairMat);
-    browL.position.set(-0.055, 0.80, 0.15);
-    browL.rotation.z = 0.12;
-    const browR = browL.clone();
-    browR.position.x = 0.055;
-    browR.rotation.z = -0.12;
-    const smile = new THREE.Mesh(
-      new THREE.TorusGeometry(0.04, 0.008, 6, 12, Math.PI),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    // Grounded elliptical contact shadow disc on the mat
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.56, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0x050912,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      }),
     );
-    smile.rotation.z = Math.PI;
-    smile.position.set(0, 0.70, 0.15);
-    const eyeGeo = new THREE.SphereGeometry(0.018, 8, 8);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x16161c });
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.055, 0.76, 0.15);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = 0.055;
-    this.torso.add(head, hairTop, browL, browR, smile, eyeL, eyeR);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(1.0, 0.56, 1.0);
+    shadow.position.y = 0.014;
+    this.group.add(shadow);
 
-    // Arms + watch
-    this.leftArm.position.set(-0.31, 0.48, 0);
-    this.rightArm.position.set(0.31, 0.48, 0);
-    const armGeo = new THREE.CylinderGeometry(0.068, 0.056, 0.56, 10);
-    const la = new THREE.Mesh(armGeo, skinMat);
-    la.position.y = -0.25;
-    const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.072, 0.22, 10), shirtMat);
-    sleeveL.position.y = -0.07;
-    const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 12), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8 }));
-    watch.position.y = -0.44;
-    this.leftArm.add(la, sleeveL, watch);
-
-    const ra = la.clone();
-    const sleeveR = sleeveL.clone();
-    this.rightArm.add(ra, sleeveR);
-    this.torso.add(this.leftArm, this.rightArm);
-    this.hips.add(this.torso);
-
-    // Pine breaking board held forward during Warmup!
-    this.boardMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.62, 0.48, 0.045),
-      new THREE.MeshStandardMaterial({ color: 0xdeb887, roughness: 0.75 }),
+    // Golden-cyan martial coaching ring beneath sneakers (pulses on cheer / squat!)
+    this.auraRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.52, 0.64, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
     );
-    this.boardMesh.position.set(0, 1.18, 0.58);
+    this.auraRing.rotation.x = -Math.PI / 2;
+    this.auraRing.position.y = 0.022;
+    this.group.add(this.auraRing);
+
+    // Photorealistic cutout standee inside animated pivot (feet at y=0)
+    const loader = new THREE.TextureLoader();
+    const tex = loader.load('assets/concepts/master_song_coach_cutout.png');
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+
+    const coachMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      alphaTest: 0.08,
+      side: THREE.DoubleSide,
+    });
+    this.coachMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.88), coachMat);
+    this.coachMesh.position.y = 0.94;
+    this.bodyPivot.add(this.coachMesh);
+    this.group.add(this.bodyPivot);
+
+    // Subtle crisp floating name badge anchored near feet
+    const badgeCanvas = document.createElement('canvas');
+    badgeCanvas.width = 256;
+    badgeCanvas.height = 64;
+    const ctx = badgeCanvas.getContext('2d')!;
+    ctx.fillStyle = 'rgba(9, 16, 30, 0.85)';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(10, 8, 236, 48, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '900 24px "Noto Sans SC", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('师父 • Master Song', 128, 33);
+    const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+    badgeTex.colorSpace = THREE.SRGBColorSpace;
+    const badgeSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex, transparent: true }));
+    badgeSprite.position.set(0, 2.02, 0.06);
+    badgeSprite.scale.set(0.95, 0.24, 1);
+    this.group.add(badgeSprite);
+
+    // Pine breaking board with painted red target bullseye held out during Warmup!
+    this.boardMesh = new THREE.Group();
+    const plank = new THREE.Mesh(
+      new THREE.BoxGeometry(0.64, 0.50, 0.045),
+      new THREE.MeshStandardMaterial({ color: 0xdfb882, roughness: 0.72 }),
+    );
+    const boardRim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.66, 0.52, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0x9a6d3b, roughness: 0.8 }),
+    );
+    boardRim.position.z = -0.015;
+    const ringOuter = new THREE.Mesh(
+      new THREE.RingGeometry(0.11, 0.16, 24),
+      new THREE.MeshBasicMaterial({ color: 0xd92638, side: THREE.DoubleSide }),
+    );
+    ringOuter.position.z = 0.026;
+    const bull = new THREE.Mesh(
+      new THREE.CircleGeometry(0.065, 20),
+      new THREE.MeshBasicMaterial({ color: 0xd92638 }),
+    );
+    bull.position.z = 0.026;
+    this.boardMesh.add(boardRim, plank, ringOuter, bull);
+    this.boardMesh.position.set(0.32, 1.15, 0.62);
+    this.boardMesh.rotation.y = -0.18;
     this.boardMesh.visible = false;
     this.group.add(this.boardMesh);
   }
@@ -151,61 +145,59 @@ export class MasterSongActor {
       }
     }
 
-    let hipY = 0.92 + Math.sin(elapsed * 2.5) * 0.025;
-    let torsoRx = 0;
-    let lArmRx = -0.15;
-    let rArmRx = -0.15;
-    let lArmRz = 0.14;
-    let rArmRz = -0.14;
-    let lLegRx = 0;
-    let rLegRx = 0;
+    let posY = 0;
+    let posZ = 0;
+    let rotX = 0;
+    let rotZ = Math.sin(elapsed * 2.0) * 0.018;
+    let scaleX = 1;
+    let scaleY = 1 + Math.sin(elapsed * 2.4) * 0.012;
+    let auraTarget = 0.25 + Math.sin(elapsed * 3.0) * 0.08;
 
     switch (this.anim) {
       case 'bow':
-        torsoRx = 0.45;
-        lArmRx = -1.1;
-        rArmRx = -1.1;
+        rotX = 0.24;
+        posY = -0.05;
+        scaleY = 0.96;
+        auraTarget = 0.55;
         break;
       case 'squat':
-        hipY = 0.64;
-        lLegRx = -0.35;
-        rLegRx = -0.35;
-        lArmRx = -1.2;
-        rArmRx = -1.2;
+        posY = -0.10;
+        scaleX = 1.12;
+        scaleY = 0.80;
+        auraTarget = 0.88;
         break;
       case 'punch':
-        rArmRx = -1.55;
-        lArmRx = -0.9;
-        break;
       case 'kick':
-        rLegRx = -1.35;
-        lArmRx = -0.6;
-        rArmRx = -0.6;
+        posZ = 0.22;
+        rotZ = 0.06;
+        scaleX = 1.04;
+        auraTarget = 0.72;
         break;
       case 'hold_board':
-        lArmRx = -1.42;
-        rArmRx = -1.42;
-        lArmRz = -0.18;
-        rArmRz = 0.18;
+        posZ = 0.14;
+        auraTarget = 0.48;
         break;
       case 'cheer':
-        lArmRx = -2.4 + Math.sin(elapsed * 12) * 0.25;
-        rArmRx = -2.4 - Math.sin(elapsed * 12) * 0.25;
-        hipY = 0.92 + Math.abs(Math.sin(elapsed * 8)) * 0.08;
+        posY = Math.abs(Math.sin(elapsed * 9.0)) * 0.14;
+        scaleY = 1.04;
+        auraTarget = 0.92;
         break;
       default:
-        lArmRx = -0.5 + Math.sin(elapsed * 2.2) * 0.08;
-        rArmRx = -0.5 - Math.sin(elapsed * 2.2) * 0.08;
         break;
     }
 
-    this.hips.position.y = THREE.MathUtils.damp(this.hips.position.y, hipY, 10, dt);
-    this.torso.rotation.x = THREE.MathUtils.damp(this.torso.rotation.x, torsoRx, 10, dt);
-    this.leftArm.rotation.x = THREE.MathUtils.damp(this.leftArm.rotation.x, lArmRx, 12, dt);
-    this.rightArm.rotation.x = THREE.MathUtils.damp(this.rightArm.rotation.x, rArmRx, 12, dt);
-    this.leftArm.rotation.z = THREE.MathUtils.damp(this.leftArm.rotation.z, lArmRz, 12, dt);
-    this.rightArm.rotation.z = THREE.MathUtils.damp(this.rightArm.rotation.z, rArmRz, 12, dt);
-    this.leftLeg.rotation.x = THREE.MathUtils.damp(this.leftLeg.rotation.x, lLegRx, 10, dt);
-    this.rightLeg.rotation.x = THREE.MathUtils.damp(this.rightLeg.rotation.x, rLegRx, 10, dt);
+    this.bodyPivot.position.y = THREE.MathUtils.damp(this.bodyPivot.position.y, posY, 10, dt);
+    this.bodyPivot.position.z = THREE.MathUtils.damp(this.bodyPivot.position.z, posZ, 10, dt);
+    this.bodyPivot.rotation.x = THREE.MathUtils.damp(this.bodyPivot.rotation.x, rotX, 10, dt);
+    this.bodyPivot.rotation.z = THREE.MathUtils.damp(this.bodyPivot.rotation.z, rotZ, 10, dt);
+    this.bodyPivot.scale.x = THREE.MathUtils.damp(this.bodyPivot.scale.x, scaleX, 10, dt);
+    this.bodyPivot.scale.y = THREE.MathUtils.damp(this.bodyPivot.scale.y, scaleY, 10, dt);
+
+    const auraMat = this.auraRing.material as THREE.MeshBasicMaterial;
+    auraMat.opacity = THREE.MathUtils.damp(auraMat.opacity, auraTarget, 8, dt);
+    this.auraRing.rotation.z += dt * 1.4;
+    if (this.boardMesh.visible) {
+      this.boardMesh.position.y = 1.15 + Math.sin(elapsed * 3.5) * 0.025;
+    }
   }
 }
