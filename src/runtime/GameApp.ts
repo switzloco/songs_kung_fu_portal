@@ -116,6 +116,11 @@ export class GameApp {
   private boardReady = true;
   private boardRespawnTimer = 0;
   private vrBannerTimer = 0;
+  private warmupBoardLane: LaneIndex = 0;
+  private warmupDemoTimer = 4.2;
+  private coachPaceTimer = 0;
+  private titleCoachSide: -1 | 1 = -1;
+  private titleCoachTimer = 6.5;
 
   private enemies: ActiveEnemy[] = [];
   private projectiles: Projectile[] = [];
@@ -321,6 +326,9 @@ export class GameApp {
         weaponSlashes: this.stats.weaponSlashes,
         webcamActive: this.webcam.isActive(),
         quizPoints: this.quizPoints,
+        coachPos: this.masterSong.getPosition(),
+        coachPose: this.masterSong.getPose(),
+        coachMoving: this.masterSong.isMoving(),
       }),
       skipPhase: () => this.skipPhase(),
       saveNow: () => this.saveCheckpoint(),
@@ -739,6 +747,9 @@ export class GameApp {
     this.activeWeapon = this.levelNumber === 2 ? 'fan' : 'fists';
     this.boardReady = true;
     this.boardRespawnTimer = 0;
+    this.warmupBoardLane = 0;
+    this.warmupDemoTimer = 4.2;
+    this.coachPaceTimer = 5.5;
     this.spawnCooldown = 0.65;
     this.bossStrafeTimer = this.levelNumber === 2 ? 2.5 : 3.2;
     this.lastComboMilestone = 0;
@@ -756,6 +767,8 @@ export class GameApp {
     this.studio.setUnlockedRackVisibility(this.unlockedWeapons);
     this.studentRig.setStudent(this.studentId);
     this.studentRig.setWeapon(this.activeWeapon);
+    // Start Master Song near the right doorway/mural so he briskly walks out to center mat!
+    this.masterSong.teleportTo(2.45, -3.75, -0.55);
 
     document.getElementById('screen-title')?.classList.add('hidden');
     document.getElementById('screen-pause')?.classList.add('hidden');
@@ -776,6 +789,9 @@ export class GameApp {
     this.clearEntities();
     this.studio.setPortalOpen(false);
     this.masterSong.setHoldingBoard(false);
+    this.masterSong.teleportTo(-1.55, -2.2, 0.25);
+    this.titleCoachSide = -1;
+    this.titleCoachTimer = 6.5;
     this.audio.stopMusic();
     this.audio.setIntensity('calm');
     document.getElementById('hud')?.classList.add('hidden');
@@ -878,6 +894,13 @@ export class GameApp {
     this.studentRig.setStudent(this.studentId);
     this.studentRig.setWeapon(this.activeWeapon);
     this.masterSong.setHoldingBoard(phase.kind === 'warmup');
+    if (phase.kind === 'warmup') {
+      this.masterSong.teleportTo(0.0, -1.25, 0.0);
+    } else if (phase.kind === 'cooldown') {
+      this.masterSong.teleportTo(0.0, -1.55, 0.0);
+    } else {
+      this.masterSong.teleportTo(-2.55, -2.85, 0.42);
+    }
     this.audio.setIntensity(phase.kind === 'boss_xingba' ? 'boss' : phase.portalOpen ? 'combat' : 'calm');
 
     for (const se of saved.enemies) {
@@ -970,6 +993,10 @@ export class GameApp {
       this.audio.sfxSuccess();
       this.audio.sfxBroadsword(this.stats.combo);
       this.spawnBannerPop('BROADSWORD UNLOCKED!', '刀 dāo EQUIPPED! SMASH SHIELDS!');
+      // Master Song dashes over to the 4-tier weapons rack, cheers & tosses the dao, then jogs back!
+      this.masterSong.moveTo(1.95, -2.35, 5.6, null);
+      this.masterSong.play('cheer', 1.8);
+      this.masterSong.scheduleMoveTo(2.1, -2.55, -2.85, 4.4, null, 'ready');
     }
 
     this.coachText = phase.subtitle;
@@ -978,17 +1005,23 @@ export class GameApp {
 
     if (phase.kind === 'warmup') {
       this.audio.setIntensity('calm');
+      this.warmupBoardLane = 0;
       this.masterSong.setHoldingBoard(true);
-      this.masterSong.play('bow', 1.2);
+      this.masterSong.moveTo(0.0, -1.25, 3.8, null);
+      this.masterSong.play('bow', 1.4);
       this.audio.playVoice(phase.coachVoiceKey);
     } else if (phase.kind === 'scouts') {
       this.audio.setIntensity('combat');
       this.masterSong.setHoldingBoard(false);
+      // Glance toward Mirror 8, then dash briskly to the left-mat coaching post!
+      this.masterSong.moveTo(-2.55, -2.85, 5.4, null);
+      this.masterSong.play('punch', 0.9);
+      this.coachPaceTimer = 7.5;
       this.audio.sfxPortal();
       this.audio.playVoice(phase.coachVoiceKey);
       this.spawnBannerPop(
         this.levelNumber === 2 ? 'WIND GUST VOLLEY!' : 'PORTAL OPEN!',
-        this.levelNumber === 2 ? '狂风来袭! SNAP 扇 FAN!' : '镜门开启! SLASH WITH 刀!',
+        this.levelNumber === 2 ? '狂风来袭! SNAP 扇 FAN!' : '镜门开启! PUNCH (拳) & KICK (踢)!',
       );
       this.fx.addShake(0.35);
     } else if (phase.kind === 'imps_deflect') {
@@ -997,7 +1030,7 @@ export class GameApp {
       this.audio.playVoice(phase.coachVoiceKey);
       this.spawnBannerPop(
         this.levelNumber === 2 ? 'SKY SWARM STORM!' : 'FAST WAVE!',
-        this.levelNumber === 2 ? '右击/L — 3-LANE HURRICANE 扇!' : '右击/拖拽 — BROADSWOARD WIND WAVE!',
+        this.levelNumber === 2 ? '右击/L — 3-LANE HURRICANE 扇!' : '右击/拖拽 — QI PALM WAVE (气掌)!',
       );
     } else if (phase.kind === 'bruiser_rush') {
       this.audio.setIntensity('combat');
@@ -1024,7 +1057,9 @@ export class GameApp {
     } else if (phase.kind === 'cooldown') {
       this.audio.setIntensity('calm');
       this.clearEntities();
-      this.masterSong.play('bow', 2.4);
+      this.masterSong.moveTo(0.0, -1.55, 3.2, null);
+      this.masterSong.play('cheer', 1.4);
+      this.masterSong.scheduleMoveTo(1.5, 0.0, -1.55, 1.5, 0.0, 'ready');
       this.audio.sfxSuccess();
       this.audio.playVoice(phase.coachVoiceKey);
       this.spawnBannerPop(
@@ -1070,7 +1105,13 @@ export class GameApp {
 
   private aimLaneFromPointer(clientX: number, clientY: number): void {
     const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
-    if (phase.kind === 'warmup') return;
+    if (phase.kind === 'warmup') {
+      if (this.lane !== this.warmupBoardLane) {
+        this.lane = this.warmupBoardLane;
+        this.targetX = laneToX(this.warmupBoardLane);
+      }
+      return;
+    }
     this.pointerNdc.set(
       (clientX / window.innerWidth) * 2 - 1,
       -(clientY / window.innerHeight) * 2 + 1,
@@ -1357,8 +1398,16 @@ export class GameApp {
 
   private breakWarmupBoard(): void {
     this.boardReady = false;
-    this.boardRespawnTimer = 2.0;
+    this.boardRespawnTimer = 1.55;
+    this.warmupDemoTimer = 4.2;
     this.masterSong.setHoldingBoard(false);
+    this.masterSong.play('cheer', 1.0);
+    // Cycle Master Song across lanes (0 → -1 → 1 → 0) for live board-holding footwork!
+    const nextLane: LaneIndex =
+      this.warmupBoardLane === 0 ? -1 : this.warmupBoardLane === -1 ? 1 : 0;
+    this.warmupBoardLane = nextLane;
+    this.masterSong.moveTo(laneToX(nextLane) * 0.82, -1.3, 3.6, null);
+
     this.stats.boardsBroken += 1;
     this.stats.addHit(120);
     this.qi = Math.min(100, this.qi + 14);
@@ -1385,6 +1434,7 @@ export class GameApp {
     if (this.stats.combo > 0 && this.stats.combo % 5 === 0 && this.stats.combo > this.lastComboMilestone) {
       this.lastComboMilestone = this.stats.combo;
       this.audio.sfxComboMilestone(this.stats.combo);
+      this.masterSong.play('cheer', 1.1);
       this.spawnBannerPop(`${this.stats.combo}× COMBO!`, '太棒了! tài bàng le!');
     }
 
@@ -1772,6 +1822,14 @@ export class GameApp {
       const sway = Math.sin(this.totalTime * 0.28) * 1.15;
       this.camera.position.set(sway, 1.78, 3.6);
       this.camera.lookAt(0, 1.28, -4.8);
+      this.masterSong.setLookTarget(sway, 3.6);
+      this.titleCoachTimer -= dt;
+      if (this.titleCoachTimer <= 0) {
+        this.titleCoachTimer = 6.5;
+        this.titleCoachSide = this.titleCoachSide === -1 ? 1 : -1;
+        this.masterSong.moveTo(this.titleCoachSide === -1 ? -1.55 : 1.35, -2.3, 2.2, null);
+        this.masterSong.play('punch', 1.35);
+      }
       this.studentRig.povGroup.visible = false;
       this.studentRig.bodyGroup.visible = false;
     } else if (this.mode === 'playing') {
@@ -1803,13 +1861,33 @@ export class GameApp {
       this.qi = Math.min(100, this.qi + rate * dt);
     }
 
-    // Warmup board respawn
+    // Warmup board respawn & lively coaching demo shifts
     const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
-    if (phase.kind === 'warmup' && !this.boardReady) {
-      this.boardRespawnTimer -= dt;
-      if (this.boardRespawnTimer <= 0) {
-        this.boardReady = true;
-        this.masterSong.setHoldingBoard(true);
+    if (phase.kind === 'warmup') {
+      if (!this.boardReady) {
+        this.boardRespawnTimer -= dt;
+        if (this.boardRespawnTimer <= 0) {
+          this.boardReady = true;
+          this.masterSong.setHoldingBoard(true);
+        }
+      } else if (!this.masterSong.isMoving()) {
+        this.warmupDemoTimer -= dt;
+        if (this.warmupDemoTimer <= 0) {
+          this.warmupDemoTimer = 4.5;
+          const baseX = laneToX(this.warmupBoardLane) * 0.82;
+          const offset = Math.sin(this.elapsed * 1.3) >= 0 ? 0.32 : -0.32;
+          this.masterSong.moveTo(baseX + offset, -1.28, 1.8, null);
+          this.masterSong.play('punch', 0.9);
+        }
+      }
+    } else if (phase.portalOpen && !this.masterSong.isMoving()) {
+      // Gentle left-mat sideline pacing so Master Song feels alive throughout combat
+      this.coachPaceTimer -= dt;
+      if (this.coachPaceTimer <= 0) {
+        this.coachPaceTimer = 7.5;
+        const px = -2.75 + Math.random() * 0.5;
+        const pz = -3.25 + Math.random() * 0.9;
+        this.masterSong.moveTo(px, pz, 1.6, null);
       }
     }
 
@@ -1887,6 +1965,7 @@ export class GameApp {
             if (e.state.kind === 'boss' || (e.state.kind === 'bruiser' && Math.random() < 0.5)) {
               e.state.telegraphType = 'high_beam';
               e.state.telegraphTimer = 1.05;
+              this.masterSong.play('squat', 1.25);
               this.audio.playVoice('coach_mabu_dodge', false);
               this.spawnBannerPop('HIGH BEAM! SQUAT!', '马步 mǎbù (HOLD S)!');
             } else if (e.state.kind === 'scout' || e.state.kind === 'imp') {
@@ -2026,6 +2105,7 @@ export class GameApp {
     const sy = (Math.random() - 0.5) * this.fx.shakeAmount * 0.25;
     this.camera.position.set(camX + sx, camY + sy, camZ);
     this.camera.lookAt(camX * 0.35, 1.25, -5.0);
+    this.masterSong.setLookTarget(camX, camZ);
 
     this.studentRig.update(dt, this.totalTime, this.posture, this.thirdPerson, camX);
 
