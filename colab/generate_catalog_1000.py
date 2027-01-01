@@ -59,9 +59,10 @@ def build_catalog() -> dict:
                     "en": mandarin_en,
                 },
                 "prompt": (
-                    f"{prompt}, crisp stylized PBR 3D game asset, 3/4 front view, "
-                    "centered full object visible, pure solid flat white background, "
-                    "no cast shadow, no floor, no text, no watermark"
+                    f"Photorealistic 8K studio photograph / Unreal Engine 5 PBR scan of {prompt}, "
+                    "authentic real-world textures, natural metal/wood/fabric micro-detail, "
+                    "3/4 front view, centered full object visible, pure solid flat white background, "
+                    "no cast shadow, no floor, no cartoon, no anime, no Pixar, no illustration, no text, no watermark"
                 ),
             }
         )

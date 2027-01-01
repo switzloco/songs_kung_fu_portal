@@ -54,58 +54,57 @@ export function buildEnemyMesh(kind: EnemyKind): {
   let shieldMesh: THREE.Mesh | null = null;
 
   if (kind === 'scout') {
-    // Emerald-green martial arts alien hovering on glowing cyan saucer ring!
-    const green = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.38, metalness: 0.12 });
-    const cyan = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 0.9, roughness: 0.2 });
-    const gold = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.25 });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+    // Sleek dark-bronze & jade armored extraterrestrial Wuxia warrior on brushed-titanium hover disc
+    const armor = new THREE.MeshStandardMaterial({ color: 0x1e4d45, roughness: 0.30, metalness: 0.72 });
+    const bronze = new THREE.MeshStandardMaterial({ color: 0x8c6d3f, roughness: 0.34, metalness: 0.82 });
+    const titanium = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.25, metalness: 0.88 });
+    const cyan = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.35, roughness: 0.15 });
 
-    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.50, 0.14, 24), cyan);
-    saucer.position.y = 0.26;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.32, 8, 12), green);
-    torso.position.y = 0.72;
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.09, 14), gold);
-    belt.position.y = 0.58;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 14), green);
-    head.scale.set(1.12, 0.95, 0.92);
-    head.position.y = 1.18;
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), eyeMat);
-    eyeL.scale.set(1, 1.25, 0.6);
-    eyeL.position.set(-0.10, 1.20, 0.21);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = 0.10;
-    const antL = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.24, 8), cyan);
-    antL.position.set(-0.14, 1.46, 0);
-    antL.rotation.z = 0.38;
-    const antR = antL.clone();
-    antR.position.x = 0.14;
-    antR.rotation.z = -0.38;
-    const fistL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), green);
-    fistL.position.set(-0.34, 0.84, 0.18);
-    const fistR = fistL.clone();
-    fistR.position.x = 0.34;
-    body.add(saucer, torso, belt, head, eyeL, eyeR, antL, antR, fistL, fistR);
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.12, 24), titanium);
+    saucer.position.y = 0.24;
+    const saucerGlow = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.025, 8, 28), cyan);
+    saucerGlow.rotation.x = Math.PI / 2;
+    saucerGlow.position.y = 0.24;
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.54, 0.28), armor);
+    torso.position.y = 0.74;
+    const pauldronL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), bronze);
+    pauldronL.position.set(-0.29, 0.94, 0);
+    const pauldronR = pauldronL.clone();
+    pauldronR.position.x = 0.29;
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.09, 0.30), bronze);
+    belt.position.y = 0.52;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), titanium);
+    head.scale.set(0.95, 1.08, 1.05);
+    head.position.y = 1.24;
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 6), bronze);
+    crest.position.set(0, 1.48, -0.02);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.065, 0.09), cyan);
+    visor.position.set(0, 1.25, 0.18);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.11), armor);
+    armL.position.set(-0.32, 0.76, 0.10);
+    armL.rotation.x = -0.5;
+    const armR = armL.clone();
+    armR.position.x = 0.32;
+    body.add(saucer, saucerGlow, torso, pauldronL, pauldronR, belt, head, crest, visor, armL, armR);
   } else if (kind === 'imp') {
-    // Airborne Nebula Hover-Imp — great target for Battle Fan wind crescents!
-    const teal = new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.32 });
-    const violet = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x6d28d9, emissiveIntensity: 0.4 });
-    const amber = new THREE.MeshBasicMaterial({ color: 0xfde047 });
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), teal);
-    orb.position.y = 1.65;
-    const headband = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.035, 8, 20), new THREE.MeshStandardMaterial({ color: 0xe63946 }));
-    headband.rotation.x = Math.PI / 2;
-    headband.position.y = 1.76;
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), amber);
-    eyeL.position.set(-0.12, 1.68, 0.27);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = 0.12;
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.05), violet);
-    wingL.position.set(-0.46, 1.70, -0.05);
-    wingL.rotation.z = 0.28;
+    // Sleek dark-titanium & obsidian aerial recon drone with glowing amber optics
+    const slate = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.28, metalness: 0.85 });
+    const violet = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.32, metalness: 0.72 });
+    const amber = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 1.4 });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.30, 1), slate);
+    core.position.y = 1.65;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.028, 8, 24), violet);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 1.65;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), amber);
+    eye.position.set(0, 1.66, 0.26);
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.07, 0.16), slate);
+    wingL.position.set(-0.52, 1.72, -0.04);
+    wingL.rotation.z = 0.22;
     const wingR = wingL.clone();
-    wingR.position.x = 0.46;
-    wingR.rotation.z = -0.28;
-    body.add(orb, headband, eyeL, eyeR, wingL, wingR);
+    wingR.position.x = 0.52;
+    wingR.rotation.z = -0.22;
+    body.add(core, ring, eye, wingL, wingR);
   } else if (kind === 'bruiser') {
     // Bulky violet dojo bruiser with breakable amber hexagonal energy shield!
     const purple = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.42 });
@@ -261,8 +260,8 @@ export function spawnEnemy(id: number, kind: EnemyKind, lane: LaneIndex): Active
   return {
     state,
     ...built,
-    attackTimer: 1.9 + Math.random() * 1.4,
-    baseSpeed: kind === 'boss' ? 0.65 : kind === 'imp' ? 1.55 : kind === 'bruiser' ? 1.05 : 1.35,
+    attackTimer: 1.05 + Math.random() * 0.9,
+    baseSpeed: kind === 'boss' ? 1.45 : kind === 'imp' ? 3.40 : kind === 'bruiser' ? 2.15 : 2.85,
     phase: Math.random() * Math.PI * 2,
     knockbackVel: new THREE.Vector3(),
   };

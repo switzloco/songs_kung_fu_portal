@@ -221,16 +221,17 @@ import torch
 from PIL import Image, ImageDraw
 from tqdm.auto import tqdm
 
-IMAGE_BACKEND = "juggernaut_xl"  #@param ["juggernaut_xl", "sdxl_lightning_4step", "sdxl_base", "gemini_imagen"]
+IMAGE_BACKEND = "realvisxl_v5"  #@param ["realvisxl_v5", "juggernaut_xl", "sdxl_lightning_4step", "sdxl_base", "gemini_imagen"]
 INFERENCE_STEPS = 0  #@param {type:"integer"}  # 0 = auto for GPU tier
-GUIDANCE_SCALE = 6.0  #@param {type:"number"}
+GUIDANCE_SCALE = 5.5  #@param {type:"number"}
 SEED_BASE = 2026  #@param {type:"integer"}
 USE_REMBG = True  #@param {type:"boolean"}
 SHEET_EVERY = 25  #@param {type:"integer"}
 
 NEG_PROMPT = (
+    "cartoon, anime, pixar, stylized illustration, 2d drawing, cel shaded, plastic toy, "
     "floor shadow, cast shadow, background room, scenery, busy background, text, watermark, "
-    "logo, cropped, out of frame, blurry, low quality, extra limbs, fused fingers, gore, scary"
+    "logo, cropped, out of frame, blurry, low quality, extra limbs, fused fingers, gore"
 )
 
 def center_subject_rgba(im, out_size=1024, fill_ratio=0.86):
@@ -307,6 +308,7 @@ if pending and IMAGE_BACKEND == "gemini_imagen":
 elif pending:
     from diffusers import AutoPipelineForText2Image, DPMSolverMultistepScheduler, EulerDiscreteScheduler
     model_map = {
+        "realvisxl_v5": "SG161222/RealVisXL_V5.0",
         "juggernaut_xl": "RunDiffusion/Juggernaut-XL-v9",
         "sdxl_base": "stabilityai/stable-diffusion-xl-base-1.0",
         "sdxl_lightning_4step": "ByteDance/SDXL-Lightning",

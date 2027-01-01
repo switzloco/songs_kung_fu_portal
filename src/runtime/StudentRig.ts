@@ -21,7 +21,7 @@ export class StudentRig {
   private leftWeaponMount = new THREE.Group();
   private weaponMount = new THREE.Group();
   private currentWeaponMesh: THREE.Group | null = null;
-  private currentWeaponId: WeaponId = 'fists';
+  private currentWeaponId: WeaponId = 'broadsword';
 
   private bodyTorso = new THREE.Mesh();
   private bodySash = new THREE.Mesh();
@@ -30,6 +30,7 @@ export class StudentRig {
 
   private punchTimer = 0;
   private punchSide = 1;
+  private comboStep = 0;
   private kickTimer = 0;
   private swingTimer = 0;
   private mabuAura: THREE.Mesh;
@@ -86,7 +87,7 @@ export class StudentRig {
     this.kickFoot.visible = false;
 
     this.povGroup.add(this.leftHand, this.rightHand, this.kickFoot);
-    this.setWeapon('fists');
+    this.setWeapon('broadsword');
   }
 
   private buildThirdPersonBody(): void {
@@ -132,30 +133,6 @@ export class StudentRig {
     this.currentWeaponId = id;
     this.leftWeaponMount.clear();
     this.weaponMount.clear();
-    if (id === 'fists') {
-      this.currentWeaponMesh = null;
-      return;
-    }
-    if (id === 'daggers') {
-      // True dual-wield: one glowing cyan dagger in EACH hand!
-      const pair = buildWeaponMesh('daggers');
-      const leftDagger = pair.children[0] as THREE.Object3D;
-      const rightDagger = pair.children[1] as THREE.Object3D;
-      leftDagger.position.set(0, 0, 0);
-      rightDagger.position.set(0, 0, 0);
-      const lg = new THREE.Group();
-      lg.add(leftDagger);
-      lg.rotation.set(-0.72, -0.22, -0.18);
-      lg.position.set(0.0, 0.02, -0.06);
-      const rg = new THREE.Group();
-      rg.add(rightDagger);
-      rg.rotation.set(-0.72, 0.22, 0.18);
-      rg.position.set(0.0, 0.02, -0.06);
-      this.leftWeaponMount.add(lg);
-      this.weaponMount.add(rg);
-      this.currentWeaponMesh = rg;
-      return;
-    }
     const mesh = buildWeaponMesh(id);
     if (id === 'staff') {
       mesh.rotation.set(0.35, 0, Math.PI / 2.2);
@@ -165,23 +142,25 @@ export class StudentRig {
       mesh.rotation.set(-0.3, 0.15, 0.15);
       mesh.position.set(0.02, -0.02, -0.14);
       mesh.scale.setScalar(0.95);
-    } else if (id === 'broadsword') {
-      mesh.rotation.set(-0.45, 0.1, 0.25);
-      mesh.position.set(0.04, -0.05, -0.16);
-      mesh.scale.setScalar(0.95);
+    } else {
+      // Broadsword angled forward cleanly in hero combat ready stance
+      mesh.rotation.set(-0.42, -0.18, 0.22);
+      mesh.position.set(0.02, -0.05, -0.16);
+      mesh.scale.setScalar(1.06);
     }
     this.currentWeaponMesh = mesh;
     this.weaponMount.add(mesh);
   }
 
   public triggerPunch(side?: number): void {
+    this.comboStep = (this.comboStep + 1) % 3;
     this.punchSide = side ?? -this.punchSide;
-    this.punchTimer = 0.20;
-    this.swingTimer = this.currentWeaponId !== 'fists' ? 0.24 : 0;
+    this.punchTimer = 0.13;
+    this.swingTimer = 0.14;
   }
 
   public triggerKick(): void {
-    this.kickTimer = 0.30;
+    this.kickTimer = 0.20;
   }
 
   public update(dt: number, elapsed: number, posture: Posture, thirdPerson: boolean, playerX: number): void {
@@ -197,32 +176,32 @@ export class StudentRig {
     if (this.swingTimer > 0) this.swingTimer = Math.max(0, this.swingTimer - dt);
     if (this.kickTimer > 0) this.kickTimer = Math.max(0, this.kickTimer - dt);
 
-    const pNorm = this.punchTimer > 0 ? Math.sin((this.punchTimer / 0.20) * Math.PI) : 0;
-    const sNorm = this.swingTimer > 0 ? Math.sin((this.swingTimer / 0.24) * Math.PI) : 0;
-    const kNorm = this.kickTimer > 0 ? Math.sin((this.kickTimer / 0.30) * Math.PI) : 0;
-    const bob = Math.sin(elapsed * 4.2) * 0.015;
+    const pNorm = this.punchTimer > 0 ? Math.sin((this.punchTimer / 0.13) * Math.PI) : 0;
+    const sNorm = this.swingTimer > 0 ? Math.sin((this.swingTimer / 0.14) * Math.PI) : 0;
+    const kNorm = this.kickTimer > 0 ? Math.sin((this.kickTimer / 0.20) * Math.PI) : 0;
+    const bob = Math.sin(elapsed * 5.6) * 0.015;
     const guardBoost = posture === 'guard' ? 0.16 : 0;
 
-    // Left / Right POV fist kinematics
+    // Fast 3-hit alternating Broadsword combo arcs
     const lp = this.punchSide < 0 ? pNorm : 0;
     const rp = this.punchSide > 0 ? pNorm : 0;
+    const swingDir = this.comboStep === 1 ? -1 : 1;
 
-    const dualSlash = this.currentWeaponId === 'daggers' ? sNorm : 0;
     this.leftHand.position.set(
-      THREE.MathUtils.damp(this.leftHand.position.x, -0.38 + guardBoost + (lp + dualSlash * 0.7) * 0.14, 18, dt),
-      THREE.MathUtils.damp(this.leftHand.position.y, -0.31 + bob + guardBoost * 0.85 + (lp + dualSlash * 0.6) * 0.10, 18, dt),
-      THREE.MathUtils.damp(this.leftHand.position.z, -0.62 - (lp + dualSlash * 0.7) * 0.48, 22, dt),
+      THREE.MathUtils.damp(this.leftHand.position.x, -0.38 + guardBoost + lp * 0.14, 24, dt),
+      THREE.MathUtils.damp(this.leftHand.position.y, -0.31 + bob + guardBoost * 0.85 + lp * 0.10, 24, dt),
+      THREE.MathUtils.damp(this.leftHand.position.z, -0.62 - lp * 0.48, 28, dt),
     );
-    this.leftHand.rotation.set(-dualSlash * 0.7, -dualSlash * 0.65, -dualSlash * 0.35);
+    this.leftHand.rotation.set(0, 0, 0);
     this.rightHand.position.set(
-      THREE.MathUtils.damp(this.rightHand.position.x, 0.38 - guardBoost - rp * 0.14 - sNorm * 0.26, 18, dt),
-      THREE.MathUtils.damp(this.rightHand.position.y, -0.31 + bob + guardBoost * 0.85 + rp * 0.10 + sNorm * 0.08, 18, dt),
-      THREE.MathUtils.damp(this.rightHand.position.z, -0.62 - rp * 0.48 - sNorm * 0.30, 22, dt),
+      THREE.MathUtils.damp(this.rightHand.position.x, 0.38 - guardBoost - rp * 0.12 - sNorm * 0.38 * swingDir, 24, dt),
+      THREE.MathUtils.damp(this.rightHand.position.y, -0.31 + bob + guardBoost * 0.85 + sNorm * (this.comboStep === 2 ? 0.22 : 0.08), 24, dt),
+      THREE.MathUtils.damp(this.rightHand.position.z, -0.62 - rp * 0.44 - sNorm * 0.38, 28, dt),
     );
     this.rightHand.rotation.set(
-      -sNorm * 0.85,
-      sNorm * 0.95,
-      sNorm * 0.55,
+      -sNorm * (this.comboStep === 2 ? 1.25 : 0.85),
+      sNorm * 1.15 * swingDir,
+      sNorm * 0.72 * swingDir,
     );
 
     // Kicking boot sweep

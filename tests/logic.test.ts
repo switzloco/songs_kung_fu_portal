@@ -11,7 +11,7 @@ import { getNextPhaseStartTime, getPhaseAtTime, LEVEL_1_EPISODE } from '../src/l
 import { LEVEL1_MANDARIN_WORDS, MandarinPromptScheduler } from '../src/logic/MandarinDeck';
 import { SessionStats } from '../src/logic/SessionStats';
 import { STUDENT_LIST, STUDENT_PROFILES } from '../src/logic/StudentProfiles';
-import { getUnlockedWeaponsForPhase, WEAPON_CATALOG } from '../src/logic/WeaponCatalog';
+import { getUnlockedWeaponsForLevel, WEAPON_CATALOG, WEAPON_ORDER } from '../src/logic/WeaponCatalog';
 
 function makeEnemy(overrides: Partial<CombatEnemyState> = {}): CombatEnemyState {
   return {
@@ -49,22 +49,22 @@ describe('EpisodeCatalog Level 1', () => {
     expect(sum).toBe(300);
   });
 
-  test('phase progression unlocks all 5 combat styles', () => {
+  test('fast Level 1 pacing has 18s warmup and only Broadsword unlocked', () => {
     expect(getPhaseAtTime(5).kind).toBe('warmup');
-    expect(getPhaseAtTime(50).kind).toBe('scouts');
-    expect(getPhaseAtTime(110).kind).toBe('weapons_staff_fan');
-    expect(getPhaseAtTime(160).kind).toBe('bruisers_daggers');
-    expect(getPhaseAtTime(240).kind).toBe('boss_broadsword');
+    expect(getPhaseAtTime(22).kind).toBe('scouts');
+    expect(getPhaseAtTime(90).kind).toBe('imps_deflect');
+    expect(getPhaseAtTime(160).kind).toBe('bruiser_rush');
+    expect(getPhaseAtTime(240).kind).toBe('boss_xingba');
     expect(getPhaseAtTime(290).kind).toBe('cooldown');
-    expect(getUnlockedWeaponsForPhase(0)).toEqual(['fists']);
-    expect(getUnlockedWeaponsForPhase(2)).toEqual(['fists', 'staff', 'fan']);
-    expect(getUnlockedWeaponsForPhase(3)).toEqual(['fists', 'staff', 'fan', 'daggers']);
-    expect(getUnlockedWeaponsForPhase(4)).toEqual(['fists', 'staff', 'fan', 'daggers', 'broadsword']);
+    expect(WEAPON_ORDER).toEqual(['broadsword', 'fan', 'staff']);
+    expect(getUnlockedWeaponsForLevel(1)).toEqual(['broadsword']);
+    expect(getUnlockedWeaponsForLevel(2)).toEqual(['broadsword', 'fan']);
+    expect(getUnlockedWeaponsForLevel(3)).toEqual(['broadsword', 'fan', 'staff']);
   });
 
   test('skip helper advances to exact next phase start', () => {
-    expect(getNextPhaseStartTime(10)).toBe(40);
-    expect(getNextPhaseStartTime(45)).toBe(95);
+    expect(getNextPhaseStartTime(10)).toBe(18);
+    expect(getNextPhaseStartTime(45)).toBe(80);
     expect(getNextPhaseStartTime(290)).toBe(300);
   });
 });
@@ -96,25 +96,25 @@ describe('CombatRules & Weapons', () => {
     expect(clampLane(5)).toBe(1);
   });
 
-  test('staff sweeps adjacent lanes while bare fists focus active lane', () => {
+  test('broadsword sweeps adjacent lanes while fan focuses single lane', () => {
     const sideEnemy = makeEnemy({ lane: 1, z: 0.5 });
-    expect(canHitEnemy(0, sideEnemy, 'fists', false)).toBe(false);
+    expect(canHitEnemy(0, sideEnemy, 'fan', false)).toBe(false);
     expect(canHitEnemy(0, sideEnemy, 'staff', false)).toBe(true);
     expect(canHitEnemy(0, sideEnemy, 'broadsword', false)).toBe(true);
   });
 
-  test('kick shatters bruiser amber shield and twin daggers deal 2x crit on stagger', () => {
-    const bruiser = makeEnemy({ kind: 'bruiser', hp: 140, maxHp: 140, shieldHp: 60 });
-    const kickRes = resolveStrike(bruiser, 'fists', { isKick: true });
+  test('kick shatters bruiser amber shield and broadsword crits staggered foes', () => {
+    const bruiser = makeEnemy({ kind: 'bruiser', hp: 200, maxHp: 200, shieldHp: 60 });
+    const kickRes = resolveStrike(bruiser, 'broadsword', { isKick: true });
     expect(kickRes.shieldBroken).toBe(true);
     expect(bruiser.shieldHp).toBe(0);
     expect(bruiser.staggerSec).toBeGreaterThan(1.5);
 
     const hpBefore = bruiser.hp;
-    const dagRes = resolveStrike(bruiser, 'daggers');
-    expect(dagRes.critical).toBe(true);
-    expect(dagRes.damage).toBe(WEAPON_CATALOG.daggers.damage * 2);
-    expect(bruiser.hp).toBe(hpBefore - dagRes.damage);
+    const slashRes = resolveStrike(bruiser, 'broadsword');
+    expect(slashRes.critical).toBe(true);
+    expect(slashRes.damage).toBe(Math.round(WEAPON_CATALOG.broadsword.damage * WEAPON_CATALOG.broadsword.critMultiplier));
+    expect(bruiser.hp).toBe(hpBefore - slashRes.damage);
   });
 
   test('squat (mabu) dodges high beam and charges Qi', () => {

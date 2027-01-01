@@ -25,12 +25,6 @@ export function buildWeaponMesh(id: WeaponId): THREE.Group {
     metalness: 0.7,
   });
 
-  if (id === 'fists') {
-    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), matCrimson);
-    g.add(glove);
-    return g;
-  }
-
   if (id === 'staff') {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.75, 16), matWood);
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.44, 16), matCrimson);
@@ -75,58 +69,73 @@ export function buildWeaponMesh(id: WeaponId): THREE.Group {
     return g;
   }
 
-  if (id === 'daggers') {
-    const makeBlade = (offsetX: number) => {
-      const dg = new THREE.Group();
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.012), matCyanGlow);
-      blade.position.y = 0.21;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.11, 4), matSteel);
-      tip.position.y = 0.43;
-      tip.rotation.y = Math.PI / 4;
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.022, 0.032), matGold);
-      guard.position.y = 0.03;
-      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 10), matDarkGrip);
-      hilt.position.y = -0.06;
-      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.08, 8), matCrimson);
-      tassel.position.y = -0.17;
-      tassel.rotation.x = Math.PI;
-      dg.add(blade, tip, guard, hilt, tassel);
-      dg.position.x = offsetX;
-      return dg;
-    };
-    g.add(makeBlade(-0.08), makeBlade(0.08));
-    return g;
-  }
+  // Realistic Chinese Wushu Oxtail Broadsword (刀 Dao) with Extrude curved blade, fuller groove & silk cloths
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(-0.026, 0);
+  bladeShape.quadraticCurveTo(-0.020, 0.36, 0.015, 0.72);
+  bladeShape.quadraticCurveTo(0.048, 0.80, 0.098, 0.82); // swept tip
+  bladeShape.quadraticCurveTo(0.118, 0.62, 0.068, 0.36);
+  bladeShape.quadraticCurveTo(0.040, 0.16, 0.028, 0);
+  bladeShape.closePath();
 
-  // Oxtail Broadsword (刀 Dao)
-  const flameEdge = new THREE.MeshStandardMaterial({
-    color: 0xff922b,
-    emissive: 0xff5a1f,
-    emissiveIntensity: 0.65,
-    roughness: 0.3,
-    metalness: 0.6,
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+    depth: 0.010,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
+    bevelSegments: 2,
   });
-  for (let i = 0; i < 6; i++) {
-    const t = i / 5;
-    const w = 0.065 + t * 0.065 * (1 - 0.55 * t * t);
-    const seg = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.012), matSteel);
-    seg.position.set(t * t * 0.075, 0.10 + t * 0.65, 0);
-    seg.rotation.z = -t * 0.22;
-    g.add(seg);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.16, 0.015), flameEdge);
-    edge.position.set(t * t * 0.075 + w * 0.45, 0.10 + t * 0.65, 0);
-    edge.rotation.z = -t * 0.22;
-    g.add(edge);
-  }
-  const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.028, 16), matGold);
-  guard.position.y = 0.02;
-  const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 12), matDarkGrip);
+  bladeGeo.translate(0, 0.02, -0.005);
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: 0xe6edf5,
+    metalness: 0.94,
+    roughness: 0.14,
+  });
+  const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
+  bladeMesh.castShadow = true;
+
+  // Engraved dark fuller groove along spine
+  const fullerMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.32 });
+  const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.56, 0.018), fullerMat);
+  fuller.position.set(0.012, 0.36, 0);
+  fuller.rotation.z = -0.06;
+
+  // Subtle heated edge sheen
+  const edgeMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    emissive: 0xd97706,
+    emissiveIntensity: 0.25,
+    metalness: 0.95,
+    roughness: 0.1,
+  });
+  const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.68, 0.016), edgeMat);
+  edgeStrip.position.set(0.056, 0.39, 0);
+  edgeStrip.rotation.z = -0.09;
+
+  // Cast antique-brass S-guard & pommel ring
+  const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.052, 0.032, 18), matGold);
+  guard.position.y = 0.015;
+  const guardRim = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.010, 8, 18), matGold);
+  guardRim.rotation.x = Math.PI / 2;
+  guardRim.position.y = 0.02;
+
+  const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.023, 0.24, 14), matDarkGrip);
   hilt.position.y = -0.11;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.008, 8, 16), matGold);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.008, 8, 16), matGold);
   ring.position.y = -0.25;
-  const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.16, 10), matCrimson);
-  tassel.position.y = -0.35;
-  tassel.rotation.x = Math.PI;
-  g.add(guard, hilt, ring, tassel);
+
+  // Authentic flowing crimson-red & royal-blue Wushu silk broadsword cloths (刀彩 dāocǎi)
+  const clothMatRed = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.45, side: THREE.DoubleSide });
+  const clothMatBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, side: THREE.DoubleSide });
+  const redRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.28), clothMatRed);
+  redRibbon.position.set(-0.022, -0.39, 0.01);
+  redRibbon.rotation.z = 0.16;
+  const blueRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.24), clothMatBlue);
+  blueRibbon.position.set(0.024, -0.37, -0.01);
+  blueRibbon.rotation.z = -0.18;
+
+  g.add(bladeMesh, fuller, edgeStrip, guard, guardRim, hilt, ring, redRibbon, blueRibbon);
+  void matSteel;
+  void matCyanGlow;
   return g;
 }

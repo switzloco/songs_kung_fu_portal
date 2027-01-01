@@ -34,7 +34,7 @@ export const STUDENT_PROFILES: Record<StudentId, StudentProfile> = {
     heightM: 1.48,
     portrait: 'assets/concepts/hero_hugo_sash.png',
     voiceKey: 'name_hugo',
-    signatureWeapon: 'daggers',
+    signatureWeapon: 'broadsword',
     bonusLabel: '+20% Qi Focus',
     speedBonus: 1.08,
     qiGainBonus: 1.2,

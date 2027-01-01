@@ -1,15 +1,15 @@
 {
   "project": "Song's Kung Fu Portal",
-  "total": 57,
+  "total": 46,
   "categories": {
-    "aliens": 20,
-    "heroes": 8,
+    "aliens": 11,
+    "heroes": 6,
     "studio": 17,
     "weapons": 12
   },
   "sources": {
     "ai_concept": 30,
-    "procedural_3d_render": 27
+    "procedural_3d_render": 16
   },
   "items": [
     {
@@ -20,7 +20,7 @@
       "hanzi": "星霸首领",
       "pinyin": "Xīngbà shǒulǐng",
       "file": "assets/concepts/alien_boss.png",
-      "size_kb": 630.2
+      "size_kb": 919.6
     },
     {
       "id": "alien_bruiser",
@@ -30,27 +30,7 @@
       "hanzi": "紫拳霸",
       "pinyin": "zǐquánbà",
       "file": "assets/concepts/alien_bruiser.png",
-      "size_kb": 776.7
-    },
-    {
-      "id": "alien_cyber_mantis",
-      "title": "Cyber Mantis",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "螳螂怪",
-      "pinyin": "tánglángguài",
-      "file": "assets/concepts/alien_cyber_mantis.png",
-      "size_kb": 26.9
-    },
-    {
-      "id": "alien_emperor_overlord",
-      "title": "Emperor Overlord",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "星帝",
-      "pinyin": "xīngdì",
-      "file": "assets/concepts/alien_emperor_overlord.png",
-      "size_kb": 29.0
+      "size_kb": 938.4
     },
     {
       "id": "alien_foe",
@@ -60,17 +40,7 @@
       "hanzi": "外星人",
       "pinyin": "wàixīngrén",
       "file": "assets/concepts/alien_foe.png",
-      "size_kb": 590.7
-    },
-    {
-      "id": "alien_gravity_drummer",
-      "title": "Gravity Drummer",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "鼓手怪",
-      "pinyin": "gǔshǒuguài",
-      "file": "assets/concepts/alien_gravity_drummer.png",
-      "size_kb": 27.3
+      "size_kb": 701.1
     },
     {
       "id": "alien_hover_imp",
@@ -80,47 +50,7 @@
       "hanzi": "小飞怪",
       "pinyin": "xiǎofēiguài",
       "file": "assets/concepts/alien_hover_imp.png",
-      "size_kb": 658.1
-    },
-    {
-      "id": "alien_jade_golem",
-      "title": "Jade Golem",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "玉石人",
-      "pinyin": "yùshírén",
-      "file": "assets/concepts/alien_jade_golem.png",
-      "size_kb": 25.5
-    },
-    {
-      "id": "alien_laser_archer",
-      "title": "Laser Archer",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "光箭手",
-      "pinyin": "guāngjiànshǒu",
-      "file": "assets/concepts/alien_laser_archer.png",
-      "size_kb": 32.2
-    },
-    {
-      "id": "alien_mirror_mimic",
-      "title": "Mirror Mimic",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "镜魔",
-      "pinyin": "jìngmó",
-      "file": "assets/concepts/alien_mirror_mimic.png",
-      "size_kb": 25.3
-    },
-    {
-      "id": "alien_nebula_ninja",
-      "title": "Nebula Ninja",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "星忍",
-      "pinyin": "xīngrěn",
-      "file": "assets/concepts/alien_nebula_ninja.png",
-      "size_kb": 25.5
+      "size_kb": 780.8
     },
     {
       "id": "alien_plasma_orb_drone",
@@ -141,26 +71,6 @@
       "pinyin": "diébīng",
       "file": "assets/concepts/alien_saucer_scout_cyan.png",
       "size_kb": 574.8
-    },
-    {
-      "id": "alien_shield_crab",
-      "title": "Hex-Shield Crab",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "盾蟹怪",
-      "pinyin": "dùnxièguài",
-      "file": "assets/concepts/alien_shield_crab.png",
-      "size_kb": 33.8
-    },
-    {
-      "id": "alien_vortex_serpent",
-      "title": "Vortex Serpent",
-      "category": "aliens",
-      "source": "procedural_3d_render",
-      "hanzi": "旋涡龙",
-      "pinyin": "xuánwōlóng",
-      "file": "assets/concepts/alien_vortex_serpent.png",
-      "size_kb": 63.4
     },
     {
       "id": "companion_hugo_student",
@@ -230,17 +140,7 @@
       "hanzi": "艾玛",
       "pinyin": "Àimǎ",
       "file": "assets/concepts/hero_alma_fan_stance.png",
-      "size_kb": 519.1
-    },
-    {
-      "id": "hero_crimson_armor_valentine",
-      "title": "Valentine — Crimson Armor",
-      "category": "heroes",
-      "source": "procedural_3d_render",
-      "hanzi": "赤甲",
-      "pinyin": "chìjiǎ",
-      "file": "assets/concepts/hero_crimson_armor_valentine.png",
-      "size_kb": 32.2
+      "size_kb": 808.2
     },
     {
       "id": "hero_hugo_sash",
@@ -250,17 +150,7 @@
       "hanzi": "雨果",
       "pinyin": "Yǔguǒ",
       "file": "assets/concepts/hero_hugo_sash.png",
-      "size_kb": 453.6
-    },
-    {
-      "id": "hero_jade_robe_alma",
-      "title": "Alma — Jade Robe",
-      "category": "heroes",
-      "source": "procedural_3d_render",
-      "hanzi": "玉袍",
-      "pinyin": "yùpáo",
-      "file": "assets/concepts/hero_jade_robe_alma.png",
-      "size_kb": 32.6
+      "size_kb": 771.2
     },
     {
       "id": "hero_lion_armor_hugo",
@@ -280,7 +170,7 @@
       "hanzi": "瓦伦丁",
       "pinyin": "Wǎlúndīng",
       "file": "assets/concepts/hero_valentine_staff_stance.png",
-      "size_kb": 474.7
+      "size_kb": 776.6
     },
     {
       "id": "master_song_coach",
@@ -290,7 +180,7 @@
       "hanzi": "师父",
       "pinyin": "shīfu",
       "file": "assets/concepts/master_song_coach.png",
-      "size_kb": 394.4
+      "size_kb": 502.8
     },
     {
       "id": "pickup_jade_tea_cup",
@@ -430,7 +320,7 @@
       "hanzi": "兵器架",
       "pinyin": "bīngqìjià",
       "file": "assets/concepts/prop_weapons_rack_4tier.png",
-      "size_kb": 687.9
+      "size_kb": 778.3
     },
     {
       "id": "prop_wooden_breaking_board_split",
@@ -460,7 +350,7 @@
       "hanzi": "棍",
       "pinyin": "gùn",
       "file": "assets/concepts/weapon_bostaff.png",
-      "size_kb": 208.7
+      "size_kb": 191.5
     },
     {
       "id": "weapon_broadsword_dao",
@@ -470,7 +360,7 @@
       "hanzi": "刀",
       "pinyin": "dāo",
       "file": "assets/concepts/weapon_broadsword_dao.png",
-      "size_kb": 408.0
+      "size_kb": 241.6
     },
     {
       "id": "weapon_dragon_bostaff",
@@ -540,7 +430,7 @@
       "hanzi": "扇",
       "pinyin": "shàn",
       "file": "assets/concepts/weapon_kungfu_fan_open.png",
-      "size_kb": 24.2
+      "size_kb": 752.1
     },
     {
       "id": "weapon_starlight_daggers",

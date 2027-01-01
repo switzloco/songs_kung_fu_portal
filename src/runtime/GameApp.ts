@@ -24,7 +24,7 @@ import {
 import { SessionStats } from '../logic/SessionStats';
 import { STUDENT_LIST, STUDENT_PROFILES, type StudentId } from '../logic/StudentProfiles';
 import {
-  getUnlockedWeaponsForPhase,
+  getUnlockedWeaponsForLevel,
   WEAPON_CATALOG,
   WEAPON_ORDER,
   type WeaponId,
@@ -74,10 +74,11 @@ export class GameApp {
   private lane: LaneIndex = 0;
   private targetX = 0;
   private posture: Posture = 'standing';
-  private activeWeapon: WeaponId = 'fists';
-  private unlockedWeapons: WeaponId[] = ['fists'];
+  private activeWeapon: WeaponId = 'broadsword';
+  private unlockedWeapons: WeaponId[] = getUnlockedWeaponsForLevel(1);
   private attackCooldown = 0;
-  private spawnCooldown = 1.4;
+  private spawnCooldown = 0.7;
+  private bossStrafeTimer = 3.2;
   private nextEntityId = 1;
   private boardReady = true;
   private boardRespawnTimer = 0;
@@ -183,11 +184,25 @@ export class GameApp {
     this.bindInputs();
     this.renderStudentCards();
     this.renderWeaponBar();
+    this.syncGalleryCountLabels();
     this.exposeDebugHandle();
 
     // Handle ?fast=1 optional query param
     window.addEventListener('resize', () => this.onResize());
     this.renderer.setAnimationLoop(() => this.loop());
+  }
+
+  private syncGalleryCountLabels(): void {
+    void fetch('assets/concepts/manifest.json')
+      .then((r) => r.json())
+      .then((m: { total?: number }) => {
+        if (!m?.total) return;
+        const b1 = document.getElementById('btn-gallery');
+        if (b1) b1.textContent = `3D ASSET & COLAB FORGE (${m.total})`;
+        const b2 = document.getElementById('btn-debrief-gallery');
+        if (b2) b2.textContent = `3D Asset Forge (${m.total})`;
+      })
+      .catch(() => { /* noop */ });
   }
 
   private exposeDebugHandle(): void {
@@ -319,12 +334,16 @@ export class GameApp {
       btn.style.setProperty('--wpn-col', w.colorHex);
       btn.innerHTML = `
         <span class="wpn-key">${w.slot}</span>
-        <span class="wpn-zh">${w.hanzi}</span>
-        <span class="wpn-py">${w.pinyin}</span>
-        <span class="wpn-en">${w.name}</span>
+        ${!unlocked ? `<span class="wpn-lock">${w.lockBadge}</span>` : `<span class="wpn-active-tag">LVL 1</span>`}
+        <img class="wpn-thumb" src="${w.thumb}" alt="${w.name}" />
+        <div class="wpn-text">
+          <span class="wpn-zh">${w.hanzi} <small>${w.pinyin}</small></span>
+          <span class="wpn-en">${w.name}</span>
+        </div>
       `;
       btn.addEventListener('click', () => {
-        if (unlocked && this.mode === 'playing') this.equipWeapon(id);
+        if (this.mode !== 'playing') return;
+        this.equipWeapon(id);
       });
       bar.appendChild(btn);
     }
@@ -365,11 +384,9 @@ export class GameApp {
         this.thirdPerson = !this.thirdPerson;
         this.toast(this.thirdPerson ? '3rd-Person Hero Cam' : '1st-Person Kung Fu POV');
       } else if (code === 'BracketRight') this.skipPhase();
-      else if (code === 'Digit1') this.equipWeapon('fists');
-      else if (code === 'Digit2') this.equipWeapon('staff');
-      else if (code === 'Digit3') this.equipWeapon('fan');
-      else if (code === 'Digit4') this.equipWeapon('daggers');
-      else if (code === 'Digit5') this.equipWeapon('broadsword');
+      else if (code === 'Digit1') this.equipWeapon('broadsword');
+      else if (code === 'Digit2') this.equipWeapon('fan');
+      else if (code === 'Digit3') this.equipWeapon('staff');
     });
 
     window.addEventListener('keyup', (e) => {
@@ -443,10 +460,12 @@ export class GameApp {
     this.lane = 0;
     this.targetX = 0;
     this.posture = 'standing';
-    this.activeWeapon = 'fists';
-    this.unlockedWeapons = ['fists'];
+    this.activeWeapon = 'broadsword';
+    this.unlockedWeapons = getUnlockedWeaponsForLevel(1);
     this.boardReady = true;
     this.boardRespawnTimer = 0;
+    this.spawnCooldown = 0.65;
+    this.bossStrafeTimer = 3.2;
     this.stats.reset();
     this.mandarin.reset();
 
@@ -454,7 +473,7 @@ export class GameApp {
     this.studio.setPortalOpen(false);
     this.studio.setUnlockedRackVisibility(this.unlockedWeapons);
     this.studentRig.setStudent(this.studentId);
-    this.studentRig.setWeapon('fists');
+    this.studentRig.setWeapon('broadsword');
 
     document.getElementById('screen-title')?.classList.add('hidden');
     document.getElementById('screen-pause')?.classList.add('hidden');
@@ -509,7 +528,7 @@ export class GameApp {
     if (phase.index === this.currentPhaseIdx) return;
     this.currentPhaseIdx = phase.index;
 
-    this.unlockedWeapons = getUnlockedWeaponsForPhase(phase.index);
+    this.unlockedWeapons = getUnlockedWeaponsForLevel(1);
     this.studio.setUnlockedRackVisibility(this.unlockedWeapons);
     this.studio.setPortalOpen(phase.portalOpen);
 
@@ -520,33 +539,30 @@ export class GameApp {
     if (phase.kind === 'warmup') {
       this.audio.setIntensity('calm');
       this.masterSong.setHoldingBoard(true);
-      this.masterSong.play('bow', 1.4);
+      this.masterSong.play('bow', 1.2);
       this.audio.playVoice('coach_welcome');
     } else if (phase.kind === 'scouts') {
       this.audio.setIntensity('combat');
       this.masterSong.setHoldingBoard(false);
       this.audio.sfxPortal();
       this.audio.playVoice('coach_breach');
-      this.spawnBannerPop('PORTAL OPEN!', '镜门开启! jìngmén!');
+      this.spawnBannerPop('PORTAL OPEN!', '镜门开启! SLASH WITH 刀!');
       this.fx.addShake(0.35);
-    } else if (phase.kind === 'weapons_staff_fan') {
+    } else if (phase.kind === 'imps_deflect') {
       this.audio.setIntensity('combat');
       this.audio.sfxGong();
-      this.audio.playVoice('coach_staff_unlock');
-      this.equipWeapon('staff');
-      this.spawnBannerPop('NEW WEAPONS!', '棍 (gùn) & 扇 (shàn)');
-    } else if (phase.kind === 'bruisers_daggers') {
+      this.audio.playVoice('coach_scout_intro');
+      this.spawnBannerPop('FAST WAVE!', '右击/拖拽 — BROADSWOARD WIND WAVE!');
+    } else if (phase.kind === 'bruiser_rush') {
       this.audio.setIntensity('combat');
       this.audio.sfxGong();
-      this.audio.playVoice('coach_dagger_unlock');
-      this.equipWeapon('daggers');
-      this.spawnBannerPop('TWIN DAGGERS!', '匕首 (bǐshǒu) UNLOCKED!');
-    } else if (phase.kind === 'boss_broadsword') {
+      this.audio.playVoice('coach_mabu_dodge');
+      this.spawnBannerPop('SHIELD RUSH!', '踢 (KICK) & 刀 (DAO) SMASH SHIELDS!');
+    } else if (phase.kind === 'boss_xingba') {
       this.audio.setIntensity('boss');
       this.audio.sfxGong();
       this.audio.playVoice('coach_broadsword_unlock');
-      this.equipWeapon('broadsword');
-      this.spawnBannerPop('BOSS: XING-BA!', '刀 (dāo) BROADSWORD!');
+      this.spawnBannerPop('BOSS: XING-BA!', '马步 SQUAT & 刀 CLEAVE!');
       const boss = spawnEnemy(this.nextEntityId++, 'boss', 0);
       this.scene.add(boss.group);
       this.enemies.push(boss);
@@ -556,23 +572,30 @@ export class GameApp {
       this.masterSong.play('bow', 2.4);
       this.audio.sfxSuccess();
       this.audio.playVoice('coach_victory');
-      this.spawnBannerPop('MIRROR SEALED!', '谢谢师父! xièxie shīfu!');
+      this.spawnBannerPop('MIRROR SEALED!', '谢谢师父! Fan (扇) Unlocks Lvl 2!');
     }
 
     this.renderWeaponBar();
   }
 
   private equipWeapon(id: WeaponId): void {
-    if (!this.unlockedWeapons.includes(id)) return;
+    const w = WEAPON_CATALOG[id];
+    if (!this.unlockedWeapons.includes(id)) {
+      this.audio.sfxHurt();
+      if (id === 'fan') {
+        this.toast('🔒 扇 Shàn (Kung Fu Fan) unlocks in Level 2 — master the Broadsword first!');
+      } else {
+        this.toast(`🔒 ${w.hanzi} ${w.pinyin} (${w.name}) unlocks in Level ${w.unlockLevel}!`);
+      }
+      return;
+    }
     this.activeWeapon = id;
     this.studentRig.setWeapon(id);
-    this.audio.playVoice(WEAPON_CATALOG[id].voiceKey, false);
-    this.mandarin.markPracticed(
-      id === 'staff' ? 'gun' : id === 'fan' ? 'shan' : id === 'daggers' ? 'bishou' : id === 'broadsword' ? 'dao' : 'quan',
-    );
+    this.audio.playVoice(w.voiceKey, false);
+    this.mandarin.markPracticed(id === 'staff' ? 'gun' : id === 'fan' ? 'shan' : 'dao');
     this.renderWeaponBar();
     this.checkMandarinTrigger(
-      id === 'staff' ? 'weapon_staff' : id === 'fan' ? 'weapon_fan' : id === 'daggers' ? 'weapon_daggers' : id === 'broadsword' ? 'weapon_broadsword' : 'punch',
+      id === 'staff' ? 'weapon_staff' : id === 'fan' ? 'weapon_fan' : 'weapon_broadsword',
     );
   }
 
@@ -665,32 +688,18 @@ export class GameApp {
     this.attackCooldown = spec.cooldownSec / student.speedBonus;
     this.studentRig.triggerPunch(side);
 
-    if (this.activeWeapon === 'fists') {
-      this.stats.punches += 1;
-      this.audio.sfxPunch(this.stats.combo);
-      this.mandarin.markPracticed('quan');
-      this.checkMandarinTrigger('punch');
-    } else {
-      this.stats.weaponSlashes += 1;
-      this.fx.spawnSlashArc(
-        new THREE.Vector3(laneToX(this.lane), 1.32, 0.95),
-        spec.colorInt,
-        isHeavy ? 0.65 : (side ?? 1) * 0.45,
-      );
-      if (this.activeWeapon === 'staff') this.audio.sfxStaff();
-      else if (this.activeWeapon === 'fan') this.audio.sfxFan();
-      else if (this.activeWeapon === 'daggers') this.audio.sfxDaggers();
-      else this.audio.sfxBroadsword();
-      this.checkMandarinTrigger(
-        this.activeWeapon === 'staff'
-          ? 'weapon_staff'
-          : this.activeWeapon === 'fan'
-            ? 'weapon_fan'
-            : this.activeWeapon === 'daggers'
-              ? 'weapon_daggers'
-              : 'weapon_broadsword',
-      );
-    }
+    this.stats.weaponSlashes += 1;
+    this.fx.spawnSlashArc(
+      new THREE.Vector3(laneToX(this.lane), 1.32, 0.95),
+      spec.colorInt,
+      isHeavy ? 0.85 : (side ?? 1) * 0.55,
+    );
+    if (this.activeWeapon === 'staff') this.audio.sfxStaff();
+    else if (this.activeWeapon === 'fan') this.audio.sfxFan();
+    else this.audio.sfxBroadsword();
+    this.mandarin.markPracticed('dao');
+    this.checkMandarinTrigger('weapon_broadsword');
+    this.checkMandarinTrigger('punch');
 
     // Warmup pine board break interaction!
     const phase = getPhaseAtTime(this.elapsed);
@@ -699,39 +708,39 @@ export class GameApp {
       return;
     }
 
-    // Reflect enemy plasma orbs with Staff, Fan, or Broadsword!
+    // Reflect enemy plasma orbs fast!
     if (spec.reflectsOrb) {
       for (const proj of this.projectiles) {
-        if (!proj.fromPlayer && !proj.dead && proj.z > -1.0 && proj.z < 3.2 && Math.abs(proj.lane - this.lane) <= 1) {
+        if (!proj.fromPlayer && !proj.dead && proj.z > -1.8 && proj.z < 3.4 && Math.abs(proj.lane - this.lane) <= 1) {
           proj.fromPlayer = true;
-          proj.velZ = -12;
-          proj.damage = 55;
+          proj.velZ = -16;
+          proj.damage = 65;
           (proj.mesh.material as THREE.MeshBasicMaterial).color.setHex(0x38e8ff);
           this.stats.orbsReflected += 1;
           this.stats.addHit(150);
           this.qi = Math.min(100, this.qi + 15);
           this.audio.sfxReflect();
-          this.fx.spawnBurst(proj.mesh.position, 0x38e8ff, 10, 4);
+          this.fx.spawnBurst(proj.mesh.position, 0x38e8ff, 10, 4.5);
           this.spawnBannerPop('REFLECT!', '反击! +150');
         }
       }
     }
 
-    // Battle Fan fires a jade wind crescent down the lane!
-    if (spec.firesProjectile) {
+    // Heavy Broadsword slash (Right-Click / Drag-Slash / L) or Fan fires a fast wind wave!
+    if (isHeavy || spec.firesProjectile) {
       const wave = new THREE.Mesh(
-        new THREE.TorusGeometry(0.46, 0.08, 8, 18, Math.PI),
-        new THREE.MeshBasicMaterial({ color: 0x34d399 }),
+        new THREE.TorusGeometry(0.52, 0.085, 8, 20, Math.PI),
+        new THREE.MeshBasicMaterial({ color: this.activeWeapon === 'fan' ? 0x34d399 : 0xfb923c }),
       );
-      wave.position.set(laneToX(this.lane), 1.35, 2.0);
+      wave.position.set(laneToX(this.lane), 1.38, 2.0);
       this.scene.add(wave);
       this.projectiles.push({
         mesh: wave,
         lane: this.lane,
         x: laneToX(this.lane),
-        y: 1.35,
+        y: 1.38,
         z: 2.0,
-        velZ: -11.5,
+        velZ: -15.5,
         fromPlayer: true,
         isFanWave: true,
         damage: isHeavy ? spec.heavyDamage : spec.damage,
@@ -760,9 +769,9 @@ export class GameApp {
   }
 
   private performKick(): void {
-    if (this.attackCooldown > 0.12) return;
+    if (this.attackCooldown > 0.08) return;
     const student = STUDENT_PROFILES[this.studentId];
-    this.attackCooldown = 0.30;
+    this.attackCooldown = 0.18;
     this.stats.kicks += 1;
     this.studentRig.triggerKick();
     this.audio.sfxKick();
@@ -895,15 +904,15 @@ export class GameApp {
     const lanes: LaneIndex[] = [-1, 0, 1];
     const lane = lanes[Math.floor(Math.random() * lanes.length)];
     let kind: EnemyKind = 'scout';
-    if (phase.kind === 'weapons_staff_fan') {
-      kind = Math.random() < 0.48 ? 'imp' : 'scout';
-    } else if (phase.kind === 'bruisers_daggers') {
+    if (phase.kind === 'imps_deflect') {
+      kind = Math.random() < 0.56 ? 'imp' : 'scout';
+    } else if (phase.kind === 'bruiser_rush') {
       const r = Math.random();
-      kind = r < 0.42 ? 'bruiser' : r < 0.72 ? 'imp' : 'scout';
-    } else if (phase.kind === 'boss_broadsword') {
+      kind = r < 0.48 ? 'bruiser' : r < 0.78 ? 'imp' : 'scout';
+    } else if (phase.kind === 'boss_xingba') {
       const hasBoss = this.enemies.some((e) => e.state.kind === 'boss' && !e.state.dead);
       if (!hasBoss) kind = 'boss';
-      else kind = Math.random() < 0.5 ? 'imp' : 'scout';
+      else kind = Math.random() < 0.55 ? 'imp' : 'scout';
     }
 
     const e = spawnEnemy(this.nextEntityId++, kind, lane);
@@ -1002,10 +1011,11 @@ export class GameApp {
     const callout = this.mandarin.getActiveCallout();
     const pillEl = document.getElementById('mandarin-pill');
     if (pillEl) {
+      const avatar = '<img class="coach-avatar" src="assets/concepts/master_song_coach.png" alt="Master Song" />';
       if (callout) {
         pillEl.classList.add('active');
         pillEl.style.setProperty('--tone', getToneColor(callout.word.tone));
-        const parts: string[] = [];
+        const parts: string[] = [avatar];
         if (this.subs.hanzi) parts.push(`<span class="mp-zh">${callout.word.hanzi}</span>`);
         if (this.subs.pinyin) parts.push(`<span class="mp-py">${callout.word.pinyin}</span>`);
         if (this.subs.en) parts.push(`<span class="mp-en">${callout.word.cuePrompt}</span>`);
@@ -1013,7 +1023,7 @@ export class GameApp {
       } else {
         pillEl.classList.remove('active');
         pillEl.style.setProperty('--tone', '#38bdf8');
-        const parts: string[] = [];
+        const parts: string[] = [avatar];
         if (this.subs.hanzi && this.coachZh) parts.push(`<span class="mp-zh">${this.coachZh}</span>`);
         if (this.subs.pinyin && this.coachPy) parts.push(`<span class="mp-py">${this.coachPy}</span>`);
         if (this.subs.en) parts.push(`<span class="mp-en">${this.coachText}</span>`);
@@ -1090,12 +1100,8 @@ export class GameApp {
       }
     }
 
-    // Mandarin call-and-response bonus scheduler
-    const triggers: ActionTrigger[] = ['punch', 'kick', 'squat', 'guard'];
-    if (this.unlockedWeapons.includes('staff')) triggers.push('weapon_staff');
-    if (this.unlockedWeapons.includes('fan')) triggers.push('weapon_fan');
-    if (this.unlockedWeapons.includes('daggers')) triggers.push('weapon_daggers');
-    if (this.unlockedWeapons.includes('broadsword')) triggers.push('weapon_broadsword');
+    // Mandarin call-and-response bonus scheduler (Level 1 focuses on Broadsword + core moves!)
+    const triggers: ActionTrigger[] = ['punch', 'kick', 'squat', 'guard', 'weapon_broadsword'];
     if (this.qi >= 100) triggers.push('qi_wave');
     const newCall = this.mandarin.update(this.elapsed, phase.index, triggers);
     if (newCall) {
@@ -1131,8 +1137,19 @@ export class GameApp {
       e.state.z = Math.max(-5.1, Math.min(2.1, e.state.z));
 
       const x = laneToX(e.state.lane);
-      const bob = Math.sin(this.totalTime * 3.8 + e.phase) * (e.state.kind === 'imp' ? 0.22 : 0.08);
-      e.group.position.set(x, bob, e.state.z);
+      // Boss actively strafes between lanes!
+      if (e.state.kind === 'boss' && e.state.staggerSec <= 0) {
+        this.bossStrafeTimer -= dt;
+        if (this.bossStrafeTimer <= 0) {
+          this.bossStrafeTimer = 3.2;
+          const opts: LaneIndex[] = [-1, 0, 1];
+          e.state.lane = opts[Math.floor(Math.random() * opts.length)];
+        }
+      }
+      const bob = Math.sin(this.totalTime * 5.2 + e.phase) * (e.state.kind === 'imp' ? 0.24 : 0.09);
+      e.group.position.x = THREE.MathUtils.damp(e.group.position.x, x, 9, dt);
+      e.group.position.y = bob;
+      e.group.position.z = e.state.z;
       e.body.rotation.z = e.state.staggerSec > 0 ? Math.sin(this.totalTime * 22) * 0.25 : 0;
 
       if (e.shieldMesh) {
@@ -1151,18 +1168,18 @@ export class GameApp {
         if (e.state.telegraphType === 'none') {
           e.attackTimer -= dt;
           if (e.attackTimer <= 0) {
-            e.attackTimer = e.state.kind === 'boss' ? 2.8 : 3.2;
+            e.attackTimer = e.state.kind === 'boss' ? 1.45 : 1.65;
             if (e.state.kind === 'boss' || (e.state.kind === 'bruiser' && Math.random() < 0.5)) {
               e.state.telegraphType = 'high_beam';
-              e.state.telegraphTimer = 1.35;
+              e.state.telegraphTimer = 1.05;
               this.audio.playVoice('coach_mabu_dodge', false);
               this.spawnBannerPop('HIGH BEAM! SQUAT!', '马步 mǎbù (HOLD S)!');
             } else if (e.state.kind === 'scout' || e.state.kind === 'imp') {
               e.state.telegraphType = 'plasma_orb';
-              e.state.telegraphTimer = 0.9;
+              e.state.telegraphTimer = 0.65;
             } else {
               e.state.telegraphType = 'lane_lunge';
-              e.state.telegraphTimer = 1.15;
+              e.state.telegraphTimer = 0.85;
             }
           }
         } else {
@@ -1188,7 +1205,7 @@ export class GameApp {
                 x,
                 y: orb.position.y,
                 z: orb.position.z,
-                velZ: 5.8,
+                velZ: 9.5,
                 fromPlayer: false,
                 isFanWave: false,
                 damage: 10,
@@ -1283,13 +1300,13 @@ export class GameApp {
       }
     }
 
-    // Smooth camera movement + posture height + shake
-    const camX = THREE.MathUtils.damp(this.camera.position.x, this.targetX, 11, dt);
+    // Snappy arcade camera movement + posture height + shake
+    const camX = THREE.MathUtils.damp(this.camera.position.x, this.targetX, 20, dt);
     const targetY = this.posture === 'squat_mabu' ? 1.12 : 1.62;
     const camY = THREE.MathUtils.damp(
       this.camera.position.y,
       this.thirdPerson ? targetY + 0.72 : targetY,
-      11,
+      18,
       dt,
     );
     const targetZ = this.thirdPerson ? 5.25 : 2.8;

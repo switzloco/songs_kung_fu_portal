@@ -106,7 +106,7 @@ export class AssetGalleryModal {
     for (const item of filtered) {
       const card = document.createElement('div');
       card.className = 'concept-card';
-      const badge = item.source === 'procedural_3d_render' ? '3D RENDER' : 'AI CONCEPT';
+      const badge = item.source === 'procedural_3d_render' ? '3D RENDER' : 'REAL / AI';
       const badgeCls = item.source === 'procedural_3d_render' ? 'badge-3d' : 'badge-ai';
       card.innerHTML = `
         <div class="concept-img-wrap">
@@ -123,7 +123,6 @@ export class AssetGalleryModal {
         const keyMap: Record<string, string> = {
           weapon_broadsword_dao: 'weapon_broadsword_dao',
           weapon_kungfu_fan_open: 'weapon_kungfu_fan_open',
-          weapon_twin_daggers: 'weapon_twin_daggers',
           weapon_bostaff: 'weapon_bostaff',
           prop_weapons_rack_4tier: 'prop_weapons_rack',
           wooden_dummy: 'wooden_dummy',
@@ -176,9 +175,8 @@ export class AssetGalleryModal {
     this.turntablePivot.clear();
     const fallbackId =
       modelKey.includes('fan') ? 'fan'
-        : modelKey.includes('dagger') ? 'daggers'
-          : modelKey.includes('staff') ? 'staff'
-            : 'broadsword';
+        : modelKey.includes('staff') ? 'staff'
+          : 'broadsword';
     const fb = buildWeaponMesh(fallbackId);
     fb.position.y = 0.5;
     this.turntablePivot.add(fb);

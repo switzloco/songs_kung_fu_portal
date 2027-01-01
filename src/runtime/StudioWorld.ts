@@ -483,12 +483,11 @@ export class StudioWorld {
     b2.position.y = 0.35;
     rack.add(p1, p2, b1, b2);
 
-    // Display the 4 unlockable weapons visibly on the rack!
+    // Display the 3 primary weapons on the rack (Broadsword leaves rack right away; Fan & Staff stay waiting!)
     const layout: { id: WeaponId; y: number; scale: number; rotZ: number }[] = [
       { id: 'staff', y: 1.35, scale: 0.78, rotZ: Math.PI / 2 },
       { id: 'broadsword', y: 1.05, scale: 0.92, rotZ: Math.PI / 2 },
       { id: 'fan', y: 0.76, scale: 0.9, rotZ: Math.PI / 2 },
-      { id: 'daggers', y: 0.48, scale: 0.95, rotZ: Math.PI / 2 },
     ];
     for (const item of layout) {
       const m = buildWeaponMesh(item.id);

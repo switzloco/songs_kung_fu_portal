@@ -321,35 +321,67 @@ h1 span { color: var(--cyan); }
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  gap: 12px;
   pointer-events: auto;
 }
 
 .wpn-slot {
-  width: 98px;
-  padding: 7px 6px;
-  border-radius: 12px;
-  background: rgba(9, 16, 30, 0.80);
-  border: 2px solid rgba(148, 163, 184, 0.25);
+  width: 176px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(9, 16, 30, 0.86);
+  border: 2px solid rgba(148, 163, 184, 0.28);
   color: var(--text);
   display: flex;
-  flex-direction: column;
   align-items: center;
+  gap: 10px;
   cursor: pointer;
   position: relative;
+  text-align: left;
+  backdrop-filter: blur(8px);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.wpn-slot.locked { opacity: 0.42; filter: grayscale(0.8); cursor: default; }
+.wpn-slot.locked {
+  opacity: 0.62;
+  filter: grayscale(0.75);
+  cursor: not-allowed;
+}
+
 .wpn-slot.active {
   border-color: var(--wpn-col, var(--cyan));
-  box-shadow: 0 0 18px color-mix(in srgb, var(--wpn-col, var(--cyan)) 55%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--wpn-col, var(--cyan)) 55%, transparent);
   transform: translateY(-4px);
 }
 
-.wpn-key { position: absolute; top: 3px; left: 6px; font-size: 10px; font-weight: 800; color: var(--muted); }
-.wpn-zh { font-size: 18px; font-weight: 900; color: var(--wpn-col, #fff); }
-.wpn-py { font-size: 10px; color: #cbd5e1; }
-.wpn-en { font-size: 11px; font-weight: 700; }
+.wpn-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 3px;
+  flex-shrink: 0;
+}
+
+.wpn-text { display: flex; flex-direction: column; min-width: 0; }
+.wpn-key { position: absolute; top: 4px; left: 6px; font-size: 10px; font-weight: 900; color: #0f172a; background: #e2e8f0; border-radius: 4px; padding: 0 4px; }
+.wpn-lock { position: absolute; top: 4px; right: 6px; font-size: 9px; font-weight: 900; color: #fde047; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(250, 204, 21, 0.5); border-radius: 6px; padding: 1px 5px; }
+.wpn-active-tag { position: absolute; top: 4px; right: 6px; font-size: 9px; font-weight: 900; color: #fff; background: #ea580c; border-radius: 6px; padding: 1px 5px; }
+.wpn-zh { font-size: 18px; font-weight: 900; color: var(--wpn-col, #fff); line-height: 1.1; }
+.wpn-zh small { font-size: 11px; color: #cbd5e1; font-weight: 600; }
+.wpn-en { font-size: 12px; font-weight: 700; color: #f8fafc; }
+
+.coach-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  object-fit: cover;
+  object-position: top center;
+  border: 2px solid var(--gold);
+  background: #fff;
+  flex-shrink: 0;
+}
 
 /* Debrief */
 .debrief-stats {
