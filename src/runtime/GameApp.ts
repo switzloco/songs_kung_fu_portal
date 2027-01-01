@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import {
+  CoachResponsePicker,
+  type CoachResponsePool,
+} from '../logic/CoachVoiceBank';
+import {
   canHitEnemy,
   clampLane,
   COACH_COLLISION_RADIUS,
@@ -132,6 +136,7 @@ export class GameApp {
   private pickups: PickupItem[] = [];
   private stats = new SessionStats();
   private mandarin = new MandarinPromptScheduler();
+  private coachPicker = new CoachResponsePicker();
 
   private keysDown = new Set<string>();
   private raycaster = new THREE.Raycaster();
@@ -334,6 +339,9 @@ export class GameApp {
         coachPos: this.masterSong.getPosition(),
         coachPose: this.masterSong.getPose(),
         coachMoving: this.masterSong.isMoving(),
+        voiceClipCount: this.audio.getClipCount(),
+        lastCoachVoiceId: this.audio.getLastPlayedId(),
+        coachBannerZh: this.coachZh,
         enemiesPos: this.enemies.map((e) => ({
           kind: e.state.kind,
           lane: e.state.lane,
@@ -771,6 +779,7 @@ export class GameApp {
     clearRunFromStorage();
     this.refreshResumeButton(null);
     this.stats.reset();
+    this.coachPicker.reset();
     this.mandarin.setWordPool(getMandarinWordsForLevel(this.levelNumber));
     this.mandarin.reset();
 
@@ -1202,6 +1211,22 @@ export class GameApp {
     }
   }
 
+  private speakCoachReaction(
+    pool: CoachResponsePool,
+    opts: { force?: boolean; minGapSec?: number } = {},
+  ): void {
+    if (!opts.force && this.audio.isVoicePlaying()) return;
+    const resp = this.coachPicker.pick(pool, this.totalTime, {
+      minGapSec: opts.minGapSec ?? 2.0,
+      force: opts.force,
+    });
+    if (!resp) return;
+    this.audio.playVoice(resp.id, Boolean(opts.force));
+    this.coachZh = resp.hanzi;
+    this.coachPy = resp.pinyin;
+    this.coachText = resp.en;
+  }
+
   private applyPlayerDamage(amount: number, shake: number, breakCombo: boolean): boolean {
     if (amount <= 0 || this.mode !== 'playing') return false;
     this.hp = Math.max(0, this.hp - amount);
@@ -1220,6 +1245,7 @@ export class GameApp {
       this.finishLevel(false);
       return true;
     }
+    this.speakCoachReaction('coach_rally', { minGapSec: 3.5 });
     return false;
   }
 
@@ -1310,6 +1336,7 @@ export class GameApp {
           this.stats.addHit(150);
           this.qi = Math.min(100, this.qi + 15);
           this.audio.sfxReflect();
+          this.speakCoachReaction('technique', { minGapSec: 1.8 });
           this.fx.spawnBurst(proj.mesh.position, 0x38e8ff, 10, 4.5);
           this.fx.spawnCalloutSprite(proj.mesh.position, '反击!', 'REFLECT', '#38e8ff');
           this.spawnBannerPop('REFLECT!', '反击! +150');
@@ -1425,7 +1452,7 @@ export class GameApp {
     this.stats.addHit(120);
     this.qi = Math.min(100, this.qi + 14);
     this.audio.sfxWoodBreak();
-    this.audio.playVoice('coach_board_break');
+    this.speakCoachReaction('praise_hit', { force: true, minGapSec: 0.4 });
     const pos = this.masterSong.getBoardWorldPos();
     this.fx.spawnBurst(pos, 0xdeb887, 16, 4.8, true);
     this.fx.spawnRing(new THREE.Vector3(pos.x, 0.04, pos.z), 0xfacc15, 2.2);
@@ -1448,11 +1475,13 @@ export class GameApp {
       this.lastComboMilestone = this.stats.combo;
       this.audio.sfxComboMilestone(this.stats.combo);
       this.masterSong.play('cheer', 1.1);
+      this.speakCoachReaction('combo_hype', { force: true, minGapSec: 1.0 });
       this.spawnBannerPop(`${this.stats.combo}× COMBO!`, '太棒了! tài bàng le!');
     }
 
     if (res.shieldBroken) {
       this.audio.sfxShieldBreak();
+      this.speakCoachReaction('technique', { minGapSec: 1.8 });
       this.fx.spawnBurst(pos, 0xf59e0b, 18, 5.8);
       this.fx.spawnCalloutSprite(pos, '破盾!', 'BREAK!', '#fbbf24');
       this.fx.addHitStop(0.055);
@@ -1480,6 +1509,12 @@ export class GameApp {
 
     if (res.killed) {
       this.stats.aliensDefeated += 1;
+      if (enemy.state.kind !== 'boss') {
+        this.speakCoachReaction(
+          isKick || this.activeWeapon !== 'fists' ? 'technique' : 'praise_hit',
+          { minGapSec: 2.2 },
+        );
+      }
       this.fx.spawnBurst(pos, enemy.state.kind === 'boss' ? 0xfacc15 : 0x22d3ee, 24, 6.5);
       this.fx.spawnCalloutSprite(pos, '太棒了!', '+180', '#52d17c');
       this.fx.spawnRing(new THREE.Vector3(enemy.group.position.x, 0.05, enemy.group.position.z), 0x22d3ee, 3.5);
@@ -1683,6 +1718,7 @@ export class GameApp {
       this.quizPoints += 100;
       this.stats.addHit(100);
       this.audio.sfxQuizCorrect();
+      this.speakCoachReaction('praise_hit', { force: true, minGapSec: 0.5 });
       if (feedbackEl) feedbackEl.textContent = `✅ 太棒了! ${q.target.hanzi} (${q.target.pinyin}) = ${q.target.en} (+100)`;
     } else {
       clickedBtn.classList.add('wrong');
@@ -1974,6 +2010,7 @@ export class GameApp {
         if (this.coachDeflectCooldown <= 0) {
           this.coachDeflectCooldown = 0.55;
           this.masterSong.play('punch', 0.45);
+          this.speakCoachReaction('encourage', { minGapSec: 2.4 });
           this.fx.spawnRing(new THREE.Vector3(cPos.x, 0.08, cPos.z), 0xfacc15, 2.0);
           this.fx.spawnCalloutSprite(
             new THREE.Vector3(sep.x, 1.45, sep.z),
@@ -2054,10 +2091,12 @@ export class GameApp {
               } else if (res.outcome === 'blocked') {
                 this.qi = Math.min(100, this.qi + res.qiGain);
                 if (this.applyPlayerDamage(res.damage, 0.12, false)) return;
+                this.speakCoachReaction('technique', { minGapSec: 2.4 });
                 this.spawnBannerPop('BLOCKED! 挡!', `+${res.qiGain} Qi`);
               } else {
                 this.qi = Math.min(100, this.qi + res.qiGain);
                 this.stats.addHit(90);
+                this.speakCoachReaction('technique', { minGapSec: 2.4 });
                 this.spawnBannerPop(
                   res.outcome === 'dodged_squat' ? 'SQUAT DODGE!' : 'NICE DODGE!',
                   `+${res.qiGain} Qi`,
@@ -2128,6 +2167,7 @@ export class GameApp {
         this.qi = Math.min(100, this.qi + 16);
         this.stats.addHit(200);
         this.audio.sfxSuccess();
+        this.speakCoachReaction('encourage', { minGapSec: 2.0 });
         this.spawnBannerPop(pk.kind === 'red_envelope' ? '红包! HÓNGBĀO!' : '茶! JADE TEA!', '+12 HP • +16 Qi');
         this.scene.remove(pk.mesh);
         this.pickups.splice(i, 1);

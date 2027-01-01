@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { COACH_RESPONSES, CoachResponsePicker } from '../src/logic/CoachVoiceBank';
 import {
   canHitEnemy,
   clampLane,
@@ -388,5 +389,52 @@ describe('Master Song collision & safe sideline', () => {
     expect(exact.collided).toBe(true);
     expect(Math.hypot(exact.x - -3.75, exact.z - -2.45)).toBeGreaterThanOrEqual(COACH_COLLISION_RADIUS);
     expect(exact.pushZ).toBeLessThan(0);
+  });
+});
+
+describe('CoachVoiceBank (50 Mandarin responses)', () => {
+  test('contains exactly 50 unique mostly-positive native Mandarin responses', () => {
+    expect(COACH_RESPONSES.length).toBe(50);
+    const ids = new Set(COACH_RESPONSES.map((r) => r.id));
+    expect(ids.size).toBe(50);
+    for (let i = 1; i <= 50; i++) {
+      expect(ids.has(`resp_${String(i).padStart(2, '0')}`)).toBe(true);
+    }
+    const positiveCount = COACH_RESPONSES.filter((r) => r.positive).length;
+    expect(positiveCount).toBeGreaterThanOrEqual(40);
+    for (const r of COACH_RESPONSES) {
+      expect(r.hanzi.trim().length).toBeGreaterThan(0);
+      expect(r.pinyin.trim().length).toBeGreaterThan(0);
+      expect(r.en.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  test('CoachResponsePicker enforces cooldown, allows force, and exhausts pool before repeating', () => {
+    const picker = new CoachResponsePicker();
+    const first = picker.pick('praise_hit', 10, { minGapSec: 2.0 });
+    expect(first).not.toBeNull();
+    expect(picker.pick('praise_hit', 10.8, { minGapSec: 2.0 })).toBeNull();
+    const forced = picker.pick('praise_hit', 10.9, { minGapSec: 2.0, force: true });
+    expect(forced).not.toBeNull();
+    expect(forced!.id).not.toBe(first!.id);
+
+    picker.reset();
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      const r = picker.pick('praise_hit', i * 3, { minGapSec: 2.0 });
+      expect(r).not.toBeNull();
+      seen.add(r!.id);
+    }
+    expect(seen.size).toBe(12);
+    // Refill must not immediately repeat the 12th clip
+    const lastId = [...seen][seen.size - 1];
+    picker.reset();
+    let prev = '';
+    for (let i = 0; i < 24; i++) {
+      const r = picker.pick('praise_hit', i * 3, { minGapSec: 2.0 })!;
+      expect(r.id).not.toBe(prev);
+      prev = r.id;
+    }
+    void lastId;
   });
 });

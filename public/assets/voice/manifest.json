@@ -1,5 +1,6 @@
 {
   "engine": "edge-tts",
+  "voice": "zh-CN-YunxiNeural",
   "clips": {
     "shifu": {
       "id": "shifu",
@@ -172,9 +173,9 @@
     "coach_board_break": {
       "id": "coach_board_break",
       "file": "assets/voice/coach_board_break.mp3",
-      "hanzi": "明白！太棒了！",
-      "pinyin": "Míngbai! Tài bàng le!",
-      "en": "Nice strike! Mingbai!"
+      "hanzi": "漂亮！明白！好功夫！",
+      "pinyin": "Piàoliang! Míngbai!",
+      "en": "Beautiful strike! Mingbai!"
     },
     "coach_breach": {
       "id": "coach_breach",
@@ -186,72 +187,72 @@
     "coach_scout_intro": {
       "id": "coach_scout_intro",
       "file": "assets/voice/coach_scout_intro.mp3",
-      "hanzi": "用拳和踢！",
+      "hanzi": "用拳和踢！打出气掌！",
       "pinyin": "Yòng quán hé tī!",
       "en": "Use punch (quán) and kick (tī)!"
     },
     "coach_staff_unlock": {
       "id": "coach_staff_unlock",
       "file": "assets/voice/coach_staff_unlock.mp3",
-      "hanzi": "接住棍！横扫！",
+      "hanzi": "接住棍！横扫反弹！",
       "pinyin": "Gùn! Bo Staff!",
       "en": "Bo Staff unlocked! Reflect orbs!"
     },
     "coach_fan_unlock": {
       "id": "coach_fan_unlock",
       "file": "assets/voice/coach_fan_unlock.mp3",
-      "hanzi": "打开扇子！风刃！",
+      "hanzi": "打开功夫扇！风刃！",
       "pinyin": "Shàn! Battle Fan!",
       "en": "Battle Fan unlocked! Hit flying imps!"
     },
     "coach_dagger_unlock": {
       "id": "coach_dagger_unlock",
       "file": "assets/voice/coach_dagger_unlock.mp3",
-      "hanzi": "破盾用踢！匕首快攻！",
+      "hanzi": "踢破护盾！匕首快攻！",
       "pinyin": "Bǐshǒu! Twin Daggers!",
       "en": "Twin Daggers unlocked! Break shields with kick!"
     },
     "coach_mabu_dodge": {
       "id": "coach_mabu_dodge",
       "file": "assets/voice/coach_mabu_dodge.mp3",
-      "hanzi": "蹲马步！蓄气！",
+      "hanzi": "蹲马步！蹲低蓄气！",
       "pinyin": "Mǎbù! Squat low!",
       "en": "Horse Stance squat! Charge Qi!"
     },
     "coach_broadsword_unlock": {
       "id": "coach_broadsword_unlock",
       "file": "assets/voice/coach_broadsword_unlock.mp3",
-      "hanzi": "接刀！加油！打败首领！",
+      "hanzi": "接刀！大刀出鞘！加油！",
       "pinyin": "Dāo! Jiāyóu!",
-      "en": "Broadsword unlocked! Beat Xing-Ba!"
+      "en": "Broadsword unlocked! Smash shields!"
     },
     "coach_qi_ready": {
       "id": "coach_qi_ready",
       "file": "assets/voice/coach_qi_ready.mp3",
-      "hanzi": "气满了！放神龙波！",
+      "hanzi": "气满了！放神龙气波！",
       "pinyin": "Qì mǎn le!",
       "en": "Full Qi! Dragon Wave ready!"
     },
     "coach_victory": {
       "id": "coach_victory",
       "file": "assets/voice/coach_victory.mp3",
-      "hanzi": "太棒了！谢谢冠军！",
+      "hanzi": "太棒了！谢谢小冠军！",
       "pinyin": "Tài bàng le! Xièxie!",
       "en": "Mirror sealed! Great workout!"
     },
     "coach_praise_1": {
       "id": "coach_praise_1",
       "file": "assets/voice/coach_praise_1.mp3",
-      "hanzi": "太棒了！",
+      "hanzi": "太棒了！动作真标准！",
       "pinyin": "Tài bàng le!",
-      "en": "Awesome!"
+      "en": "Awesome form!"
     },
     "coach_praise_2": {
       "id": "coach_praise_2",
       "file": "assets/voice/coach_praise_2.mp3",
-      "hanzi": "加油！",
+      "hanzi": "加油！保持架势！",
       "pinyin": "Jiāyóu!",
-      "en": "Keep going!"
+      "en": "Keep it up! Hold your guard!"
     },
     "feng": {
       "id": "feng",
@@ -291,7 +292,7 @@
     "coach_l2_swarm": {
       "id": "coach_l2_swarm",
       "file": "assets/voice/coach_l2_swarm.mp3",
-      "hanzi": "飞怪风暴！开扇吹风！",
+      "hanzi": "飞怪风暴！开扇横扫！",
       "pinyin": "Kāi shàn! Fēng!",
       "en": "Sky swarm! Snap your Fan wind waves!"
     },
@@ -308,6 +309,356 @@
       "hanzi": "扇法太棒了！风暴平息！",
       "pinyin": "Tài bàng le! Shàn!",
       "en": "Incredible Fan mastery! Mirror calm!"
+    },
+    "resp_01": {
+      "id": "resp_01",
+      "file": "assets/voice/resp_01.mp3",
+      "hanzi": "明白！",
+      "pinyin": "Míngbai!",
+      "en": "Got it! / Understood!"
+    },
+    "resp_02": {
+      "id": "resp_02",
+      "file": "assets/voice/resp_02.mp3",
+      "hanzi": "太棒了！",
+      "pinyin": "Tài bàng le!",
+      "en": "Awesome!"
+    },
+    "resp_03": {
+      "id": "resp_03",
+      "file": "assets/voice/resp_03.mp3",
+      "hanzi": "好功夫！",
+      "pinyin": "Hǎo gōngfu!",
+      "en": "Great Kung Fu!"
+    },
+    "resp_04": {
+      "id": "resp_04",
+      "file": "assets/voice/resp_04.mp3",
+      "hanzi": "漂亮！",
+      "pinyin": "Piàoliang!",
+      "en": "Beautiful strike!"
+    },
+    "resp_05": {
+      "id": "resp_05",
+      "file": "assets/voice/resp_05.mp3",
+      "hanzi": "厉害！",
+      "pinyin": "Lìhai!",
+      "en": "Impressive!"
+    },
+    "resp_06": {
+      "id": "resp_06",
+      "file": "assets/voice/resp_06.mp3",
+      "hanzi": "打得好！",
+      "pinyin": "Dǎ de hǎo!",
+      "en": "Great hit!"
+    },
+    "resp_07": {
+      "id": "resp_07",
+      "file": "assets/voice/resp_07.mp3",
+      "hanzi": "真厉害！",
+      "pinyin": "Zhēn lìhai!",
+      "en": "Really awesome!"
+    },
+    "resp_08": {
+      "id": "resp_08",
+      "file": "assets/voice/resp_08.mp3",
+      "hanzi": "好样的！",
+      "pinyin": "Hǎoyàng de!",
+      "en": "Way to go!"
+    },
+    "resp_09": {
+      "id": "resp_09",
+      "file": "assets/voice/resp_09.mp3",
+      "hanzi": "干得好！",
+      "pinyin": "Gàn de hǎo!",
+      "en": "Well done!"
+    },
+    "resp_10": {
+      "id": "resp_10",
+      "file": "assets/voice/resp_10.mp3",
+      "hanzi": "太厉害了！",
+      "pinyin": "Tài lìhai le!",
+      "en": "So strong!"
+    },
+    "resp_11": {
+      "id": "resp_11",
+      "file": "assets/voice/resp_11.mp3",
+      "hanzi": "好极了！",
+      "pinyin": "Hǎo jíle!",
+      "en": "Fantastic!"
+    },
+    "resp_12": {
+      "id": "resp_12",
+      "file": "assets/voice/resp_12.mp3",
+      "hanzi": "完美！",
+      "pinyin": "Wánměi!",
+      "en": "Perfect!"
+    },
+    "resp_13": {
+      "id": "resp_13",
+      "file": "assets/voice/resp_13.mp3",
+      "hanzi": "连击太帅了！",
+      "pinyin": "Liánjī tài shuài le!",
+      "en": "Sick combo!"
+    },
+    "resp_14": {
+      "id": "resp_14",
+      "file": "assets/voice/resp_14.mp3",
+      "hanzi": "不可阻挡！",
+      "pinyin": "Bùkě zǔdǎng!",
+      "en": "Unstoppable!"
+    },
+    "resp_15": {
+      "id": "resp_15",
+      "file": "assets/voice/resp_15.mp3",
+      "hanzi": "功夫大师！",
+      "pinyin": "Gōngfu dàshī!",
+      "en": "Kung Fu Master!"
+    },
+    "resp_16": {
+      "id": "resp_16",
+      "file": "assets/voice/resp_16.mp3",
+      "hanzi": "真帅！",
+      "pinyin": "Zhēn shuài!",
+      "en": "So cool!"
+    },
+    "resp_17": {
+      "id": "resp_17",
+      "file": "assets/voice/resp_17.mp3",
+      "hanzi": "太强了！",
+      "pinyin": "Tài qiáng le!",
+      "en": "So powerful!"
+    },
+    "resp_18": {
+      "id": "resp_18",
+      "file": "assets/voice/resp_18.mp3",
+      "hanzi": "势不可挡！",
+      "pinyin": "Shì bùkě dǎng!",
+      "en": "Unstoppable momentum!"
+    },
+    "resp_19": {
+      "id": "resp_19",
+      "file": "assets/voice/resp_19.mp3",
+      "hanzi": "神勇！",
+      "pinyin": "Shényǒng!",
+      "en": "Heroic!"
+    },
+    "resp_20": {
+      "id": "resp_20",
+      "file": "assets/voice/resp_20.mp3",
+      "hanzi": "绝招！",
+      "pinyin": "Juézhāo!",
+      "en": "Signature move!"
+    },
+    "resp_21": {
+      "id": "resp_21",
+      "file": "assets/voice/resp_21.mp3",
+      "hanzi": "出神入化！",
+      "pinyin": "Chūshén rùhuà!",
+      "en": "Masterful technique!"
+    },
+    "resp_22": {
+      "id": "resp_22",
+      "file": "assets/voice/resp_22.mp3",
+      "hanzi": "全场最佳！",
+      "pinyin": "Quánchǎng zuìjiā!",
+      "en": "Studio MVP!"
+    },
+    "resp_23": {
+      "id": "resp_23",
+      "file": "assets/voice/resp_23.mp3",
+      "hanzi": "加油！",
+      "pinyin": "Jiāyóu!",
+      "en": "You got this!"
+    },
+    "resp_24": {
+      "id": "resp_24",
+      "file": "assets/voice/resp_24.mp3",
+      "hanzi": "继续加油！",
+      "pinyin": "Jìxù jiāyóu!",
+      "en": "Keep it up!"
+    },
+    "resp_25": {
+      "id": "resp_25",
+      "file": "assets/voice/resp_25.mp3",
+      "hanzi": "别停，继续！",
+      "pinyin": "Bié tíng, jìxù!",
+      "en": "Don't stop, keep going!"
+    },
+    "resp_26": {
+      "id": "resp_26",
+      "file": "assets/voice/resp_26.mp3",
+      "hanzi": "我相信你！",
+      "pinyin": "Wǒ xiāngxìn nǐ!",
+      "en": "I believe in you!"
+    },
+    "resp_27": {
+      "id": "resp_27",
+      "file": "assets/voice/resp_27.mp3",
+      "hanzi": "越来越好了！",
+      "pinyin": "Yuèláiyuè hǎo le!",
+      "en": "Getting better and better!"
+    },
+    "resp_28": {
+      "id": "resp_28",
+      "file": "assets/voice/resp_28.mp3",
+      "hanzi": "气势如虹！",
+      "pinyin": "Qìshì rúhóng!",
+      "en": "Radiant fighting spirit!"
+    },
+    "resp_29": {
+      "id": "resp_29",
+      "file": "assets/voice/resp_29.mp3",
+      "hanzi": "保持节奏！",
+      "pinyin": "Bǎochí jiézòu!",
+      "en": "Keep the rhythm!"
+    },
+    "resp_30": {
+      "id": "resp_30",
+      "file": "assets/voice/resp_30.mp3",
+      "hanzi": "集中注意力！",
+      "pinyin": "Jízhōng zhùyìlì!",
+      "en": "Stay focused!"
+    },
+    "resp_31": {
+      "id": "resp_31",
+      "file": "assets/voice/resp_31.mp3",
+      "hanzi": "好精神！",
+      "pinyin": "Hǎo jīngshén!",
+      "en": "Great spirit!"
+    },
+    "resp_32": {
+      "id": "resp_32",
+      "file": "assets/voice/resp_32.mp3",
+      "hanzi": "你是最棒的！",
+      "pinyin": "Nǐ shì zuì bàng de!",
+      "en": "You're the best!"
+    },
+    "resp_33": {
+      "id": "resp_33",
+      "file": "assets/voice/resp_33.mp3",
+      "hanzi": "这一脚真稳！",
+      "pinyin": "Zhè yī jiǎo zhēn wěn!",
+      "en": "Super solid kick!"
+    },
+    "resp_34": {
+      "id": "resp_34",
+      "file": "assets/voice/resp_34.mp3",
+      "hanzi": "破盾漂亮！",
+      "pinyin": "Pòdùn piàoliang!",
+      "en": "Awesome shield break!"
+    },
+    "resp_35": {
+      "id": "resp_35",
+      "file": "assets/voice/resp_35.mp3",
+      "hanzi": "马步很稳！",
+      "pinyin": "Mǎbù hěn wěn!",
+      "en": "Rock-solid horse stance!"
+    },
+    "resp_36": {
+      "id": "resp_36",
+      "file": "assets/voice/resp_36.mp3",
+      "hanzi": "闪得漂亮！",
+      "pinyin": "Shǎn de piàoliang!",
+      "en": "Slick dodge!"
+    },
+    "resp_37": {
+      "id": "resp_37",
+      "file": "assets/voice/resp_37.mp3",
+      "hanzi": "反击得好！",
+      "pinyin": "Fǎnjī de hǎo!",
+      "en": "Great counter-reflect!"
+    },
+    "resp_38": {
+      "id": "resp_38",
+      "file": "assets/voice/resp_38.mp3",
+      "hanzi": "防守真棒！",
+      "pinyin": "Fángshǒu zhēn bàng!",
+      "en": "Great guard!"
+    },
+    "resp_39": {
+      "id": "resp_39",
+      "file": "assets/voice/resp_39.mp3",
+      "hanzi": "刀法如风！",
+      "pinyin": "Dāofǎ rú fēng!",
+      "en": "Broadsword like the wind!"
+    },
+    "resp_40": {
+      "id": "resp_40",
+      "file": "assets/voice/resp_40.mp3",
+      "hanzi": "扇法优雅！",
+      "pinyin": "Shànfǎ yōuyǎ!",
+      "en": "Graceful fan technique!"
+    },
+    "resp_41": {
+      "id": "resp_41",
+      "file": "assets/voice/resp_41.mp3",
+      "hanzi": "出拳有力！",
+      "pinyin": "Chūquán yǒulì!",
+      "en": "Powerful punch!"
+    },
+    "resp_42": {
+      "id": "resp_42",
+      "file": "assets/voice/resp_42.mp3",
+      "hanzi": "身手敏捷！",
+      "pinyin": "Shēnshǒu mǐnjié!",
+      "en": "Super agile!"
+    },
+    "resp_43": {
+      "id": "resp_43",
+      "file": "assets/voice/resp_43.mp3",
+      "hanzi": "没关系，再来！",
+      "pinyin": "Méiguānxi, zài lái!",
+      "en": "No worries, go again!"
+    },
+    "resp_44": {
+      "id": "resp_44",
+      "file": "assets/voice/resp_44.mp3",
+      "hanzi": "小心左边！",
+      "pinyin": "Xiǎoxīn zuǒbiān!",
+      "en": "Watch the left!"
+    },
+    "resp_45": {
+      "id": "resp_45",
+      "file": "assets/voice/resp_45.mp3",
+      "hanzi": "小心右边！",
+      "pinyin": "Xiǎoxīn yòubiān!",
+      "en": "Watch the right!"
+    },
+    "resp_46": {
+      "id": "resp_46",
+      "file": "assets/voice/resp_46.mp3",
+      "hanzi": "双手举高！",
+      "pinyin": "Shuāngshǒu jǔgāo!",
+      "en": "Keep both hands up!"
+    },
+    "resp_47": {
+      "id": "resp_47",
+      "file": "assets/voice/resp_47.mp3",
+      "hanzi": "注意护盾！",
+      "pinyin": "Zhùyì hùdùn!",
+      "en": "Watch the shield — kick it!"
+    },
+    "resp_48": {
+      "id": "resp_48",
+      "file": "assets/voice/resp_48.mp3",
+      "hanzi": "稳住呼吸！",
+      "pinyin": "Wěnzhù hūxī!",
+      "en": "Steady your breathing!"
+    },
+    "resp_49": {
+      "id": "resp_49",
+      "file": "assets/voice/resp_49.mp3",
+      "hanzi": "快蹲马步！",
+      "pinyin": "Kuài dūn mǎbù!",
+      "en": "Quick, horse stance squat!"
+    },
+    "resp_50": {
+      "id": "resp_50",
+      "file": "assets/voice/resp_50.mp3",
+      "hanzi": "好样的，站稳了！",
+      "pinyin": "Hǎoyàng de, zhànwěn le!",
+      "en": "Nice recovery, stand strong!"
     }
   }
 }

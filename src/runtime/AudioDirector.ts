@@ -29,6 +29,7 @@ export class AudioDirector {
   private intensity: 'calm' | 'combat' | 'boss' = 'calm';
   private activeVoiceSource: AudioBufferSourceNode | null = null;
   private activeHtmlAudio: HTMLAudioElement | null = null;
+  private lastPlayedVoiceId = '';
 
   constructor() {
     this.loadingPromise = this.loadManifest();
@@ -78,6 +79,21 @@ export class AudioDirector {
     return this.muted;
   }
 
+  public isVoicePlaying(): boolean {
+    return (
+      this.activeVoiceSource !== null ||
+      (this.activeHtmlAudio !== null && !this.activeHtmlAudio.paused && !this.activeHtmlAudio.ended)
+    );
+  }
+
+  public getClipCount(): number {
+    return Object.keys(this.voiceManifest).length;
+  }
+
+  public getLastPlayedId(): string {
+    return this.lastPlayedVoiceId;
+  }
+
   public setIntensity(mode: 'calm' | 'combat' | 'boss'): void {
     this.intensity = mode;
   }
@@ -122,6 +138,7 @@ export class AudioDirector {
         'shifu', 'mingbai', 'mabu', 'quan', 'ti', 'dang',
         'gun', 'shan', 'bishou', 'dao', 'jiayou', 'xiexie',
         'feng', 'kai', 'kuai', 'zhuan', 'coach_welcome', 'coach_l2_welcome',
+        'resp_01', 'resp_02', 'resp_03', 'resp_04', 'resp_05', 'resp_06',
       ];
       if (this.ctx) {
         for (const id of priority) {
@@ -174,6 +191,7 @@ export class AudioDirector {
   }
 
   public playVoice(id: string, interrupt = true): void {
+    this.lastPlayedVoiceId = id;
     if (this.muted) return;
     this.unlock();
     void (async () => {
