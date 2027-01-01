@@ -73,7 +73,11 @@ export class AudioDirector {
       const data = await res.json() as { clips?: Record<string, VoiceManifestEntry> };
       this.voiceManifest = data.clips ?? {};
       // Preload core short Mandarin clips first
-      const priority = ['shifu', 'mingbai', 'mabu', 'quan', 'ti', 'dang', 'gun', 'shan', 'bishou', 'dao', 'jiayou', 'xiexie', 'coach_welcome'];
+      const priority = [
+        'shifu', 'mingbai', 'mabu', 'quan', 'ti', 'dang',
+        'gun', 'shan', 'bishou', 'dao', 'jiayou', 'xiexie',
+        'feng', 'kai', 'kuai', 'zhuan', 'coach_welcome', 'coach_l2_welcome',
+      ];
       for (const id of priority) {
         if (this.voiceManifest[id]) void this.fetchBuffer(id);
       }
@@ -219,11 +223,16 @@ export class AudioDirector {
     this.tone(280, 120, 0.16, 'triangle', 0.18);
   }
 
-  public sfxFan(): void {
+  public sfxFan(combo = 0): void {
     this.unlock();
-    // Crisp bamboo snap + airy jade wind whoosh
-    this.noiseBurst(0.28, 2200, 0.26);
-    this.tone(860, 320, 0.22, 'sine', 0.14);
+    const boost = Math.min(600, combo * 25);
+    // Sharp bamboo clack snap + resonant silk wind sweep
+    this.noiseBurst(0.055, 3400, 0.34);
+    this.tone(1350, 480, 0.06, 'square', 0.14);
+    window.setTimeout(() => {
+      this.noiseBurst(0.32, 1800 + boost, 0.24);
+      this.tone(740 + boost * 0.2, 260, 0.26, 'sine', 0.13);
+    }, 35);
   }
 
   public sfxDaggers(): void {

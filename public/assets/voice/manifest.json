@@ -252,6 +252,62 @@
       "hanzi": "加油！",
       "pinyin": "Jiāyóu!",
       "en": "Keep going!"
+    },
+    "feng": {
+      "id": "feng",
+      "file": "assets/voice/feng.mp3",
+      "hanzi": "风",
+      "pinyin": "fēng",
+      "en": "Wind!"
+    },
+    "kai": {
+      "id": "kai",
+      "file": "assets/voice/kai.mp3",
+      "hanzi": "开",
+      "pinyin": "kāi",
+      "en": "Open!"
+    },
+    "kuai": {
+      "id": "kuai",
+      "file": "assets/voice/kuai.mp3",
+      "hanzi": "快",
+      "pinyin": "kuài",
+      "en": "Fast!"
+    },
+    "zhuan": {
+      "id": "zhuan",
+      "file": "assets/voice/zhuan.mp3",
+      "hanzi": "转",
+      "pinyin": "zhuǎn",
+      "en": "Spin / Turn!"
+    },
+    "coach_l2_welcome": {
+      "id": "coach_l2_welcome",
+      "file": "assets/voice/coach_l2_welcome.mp3",
+      "hanzi": "第二关！接住功夫扇！",
+      "pinyin": "Shàn! Kung Fu Fan!",
+      "en": "Level 2! Catch your Kung Fu Fan (shàn)!"
+    },
+    "coach_l2_swarm": {
+      "id": "coach_l2_swarm",
+      "file": "assets/voice/coach_l2_swarm.mp3",
+      "hanzi": "飞怪风暴！开扇吹风！",
+      "pinyin": "Kāi shàn! Fēng!",
+      "en": "Sky swarm! Snap your Fan wind waves!"
+    },
+    "coach_l2_boss": {
+      "id": "coach_l2_boss",
+      "file": "assets/voice/coach_l2_boss.mp3",
+      "hanzi": "风魔首领来了！快反击！",
+      "pinyin": "Fēngmó! Kuài!",
+      "en": "Boss Feng-Mo! Deflect orbs & strike fast!"
+    },
+    "coach_l2_victory": {
+      "id": "coach_l2_victory",
+      "file": "assets/voice/coach_l2_victory.mp3",
+      "hanzi": "扇法太棒了！风暴平息！",
+      "pinyin": "Tài bàng le! Shàn!",
+      "en": "Incredible Fan mastery! Mirror calm!"
     }
   }
 }

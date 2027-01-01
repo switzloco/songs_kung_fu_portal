@@ -63,6 +63,15 @@ CLIPS: list[dict] = [
     {"id": "coach_victory", "text": "We sealed the mirror! Great workout and awesome Mandarin! Xie xie, champion!", "voice": EN_VOICE, "hanzi": "太棒了！谢谢冠军！", "pinyin": "Tài bàng le! Xièxie!", "en": "Mirror sealed! Great workout!"},
     {"id": "coach_praise_1", "text": "Tai bang le! Awesome form!", "voice": EN_VOICE, "hanzi": "太棒了！", "pinyin": "Tài bàng le!", "en": "Awesome!"},
     {"id": "coach_praise_2", "text": "Jia you! Keep those hands up!", "voice": EN_VOICE, "hanzi": "加油！", "pinyin": "Jiāyóu!", "en": "Keep going!"},
+    # Level 2 — Wind of the Mirror (Kung Fu Fan 扇 shàn!)
+    {"id": "feng", "text": "风！", "voice": ZH_VOICE, "hanzi": "风", "pinyin": "fēng", "en": "Wind!"},
+    {"id": "kai", "text": "开扇！", "voice": ZH_VOICE, "hanzi": "开", "pinyin": "kāi", "en": "Open!"},
+    {"id": "kuai", "text": "快！", "voice": ZH_VOICE, "hanzi": "快", "pinyin": "kuài", "en": "Fast!"},
+    {"id": "zhuan", "text": "转！", "voice": ZH_VOICE, "hanzi": "转", "pinyin": "zhuǎn", "en": "Spin / Turn!"},
+    {"id": "coach_l2_welcome", "text": "Welcome to Level Two! Catch your Kung Fu Fan, shan! Press two and snap open wind waves!", "voice": EN_VOICE, "hanzi": "第二关！接住功夫扇！", "pinyin": "Shàn! Kung Fu Fan!", "en": "Level 2! Catch your Kung Fu Fan (shàn)!"},
+    {"id": "coach_l2_swarm", "text": "Sky swarm incoming! Open your fan, kai shan, and blast wind waves across the studio!", "voice": EN_VOICE, "hanzi": "飞怪风暴！开扇吹风！", "pinyin": "Kāi shàn! Fēng!", "en": "Sky swarm! Snap your Fan wind waves!"},
+    {"id": "coach_l2_boss", "text": "Gale Commander Feng-Mo is here! Deflect orbs with your fan, squat ma bu, and strike fast, kuai!", "voice": EN_VOICE, "hanzi": "风魔首领来了！快反击！", "pinyin": "Fēngmó! Kuài!", "en": "Boss Feng-Mo! Deflect orbs & strike fast!"},
+    {"id": "coach_l2_victory", "text": "Incredible Fan mastery! Feng, shan, tai bang le! You calmed the mirror storm!", "voice": EN_VOICE, "hanzi": "扇法太棒了！风暴平息！", "pinyin": "Tài bàng le! Shàn!", "en": "Incredible Fan mastery! Mirror calm!"},
 ]
 
 

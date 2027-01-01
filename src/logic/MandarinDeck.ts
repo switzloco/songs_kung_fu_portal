@@ -36,6 +36,25 @@ export const LEVEL1_MANDARIN_WORDS: MandarinWord[] = [
   { id: 'xiexie', hanzi: '谢谢', pinyin: 'xièxie', en: 'Thank You!', tone: 4, voiceKey: 'xiexie', cuePrompt: '谢谢师父! Salute Master Song!' },
 ];
 
+export const LEVEL2_MANDARIN_WORDS: MandarinWord[] = [
+  { id: 'shan', hanzi: '扇', pinyin: 'shàn', en: 'Kung Fu Fan', tone: 4, voiceKey: 'shan', trigger: 'weapon_fan', cuePrompt: 'Key 2 — 扇 shàn! Snap Your Kung Fu Fan!' },
+  { id: 'feng', hanzi: '风', pinyin: 'fēng', en: 'Wind / Gust', tone: 1, voiceKey: 'feng', trigger: 'weapon_fan', cuePrompt: 'Right-Click / L — 风 fēng! Hurricane Gust!' },
+  { id: 'kai', hanzi: '开', pinyin: 'kāi', en: 'Open!', tone: 1, voiceKey: 'kai', trigger: 'weapon_fan', cuePrompt: '开扇 kāi shàn — Snap Open the Fan!' },
+  { id: 'kuai', hanzi: '快', pinyin: 'kuài', en: 'Fast!', tone: 4, voiceKey: 'kuai', trigger: 'punch', cuePrompt: '快 kuài — Fast Wind Combo!' },
+  { id: 'zhuan', hanzi: '转', pinyin: 'zhuǎn', en: 'Spin / Turn!', tone: 3, voiceKey: 'zhuan', trigger: 'dodge', cuePrompt: 'A / D — 转 zhuǎn! Spin & Dodge!' },
+  { id: 'dao', hanzi: '刀', pinyin: 'dāo', en: 'Broadsword', tone: 1, voiceKey: 'dao', trigger: 'weapon_broadsword', cuePrompt: 'Key 1 — 刀 dāo! Swap to Broadsword!' },
+  { id: 'mabu', hanzi: '马步', pinyin: 'mǎbù', en: 'Horse Stance Squat', tone: 3, voiceKey: 'mabu', trigger: 'squat', cuePrompt: 'Hold S — 马步 mǎbù! Squat & Charge Qi!' },
+  { id: 'ti', hanzi: '踢', pinyin: 'tī', en: 'Kick', tone: 1, voiceKey: 'ti', trigger: 'kick', cuePrompt: 'Space / K — 踢 tī! Crack Amber Shields!' },
+  { id: 'dang', hanzi: '挡', pinyin: 'dǎng', en: 'Block / Guard', tone: 3, voiceKey: 'dang', trigger: 'guard', cuePrompt: 'Hold W / Shift — 挡 dǎng! Guard Up!' },
+  { id: 'jiayou', hanzi: '加油', pinyin: 'jiāyóu', en: 'Go! Full Power!', tone: 1, voiceKey: 'jiayou', trigger: 'qi_wave', cuePrompt: 'Press Q / E — 加油! Dragon Qi Wave!' },
+  { id: 'mingbai', hanzi: '明白', pinyin: 'míngbai', en: 'Understood!', tone: 2, voiceKey: 'mingbai', trigger: 'punch', cuePrompt: '明白 míngbai! Strike Now!' },
+  { id: 'xiexie', hanzi: '谢谢', pinyin: 'xièxie', en: 'Thank You!', tone: 4, voiceKey: 'xiexie', cuePrompt: '谢谢师父! Salute Master Song!' },
+];
+
+export function getMandarinWordsForLevel(level: 1 | 2): MandarinWord[] {
+  return level === 2 ? LEVEL2_MANDARIN_WORDS : LEVEL1_MANDARIN_WORDS;
+}
+
 export interface ActiveCallout {
   word: MandarinWord;
   expiresAt: number;
@@ -44,14 +63,20 @@ export interface ActiveCallout {
 }
 
 export class MandarinPromptScheduler {
+  private wordPool: MandarinWord[] = LEVEL1_MANDARIN_WORDS;
   private mastery = new Map<string, number>();
   private active: ActiveCallout | null = null;
   private nextCalloutAt = 16;
   private cursor = 0;
 
-  constructor() {
-    for (const w of LEVEL1_MANDARIN_WORDS) {
-      this.mastery.set(w.id, 0);
+  constructor(words: MandarinWord[] = LEVEL1_MANDARIN_WORDS) {
+    this.setWordPool(words);
+  }
+
+  public setWordPool(words: MandarinWord[]): void {
+    this.wordPool = words;
+    for (const w of words) {
+      if (!this.mastery.has(w.id)) this.mastery.set(w.id, 0);
     }
   }
 
@@ -59,7 +84,8 @@ export class MandarinPromptScheduler {
     this.active = null;
     this.nextCalloutAt = 16;
     this.cursor = 0;
-    for (const w of LEVEL1_MANDARIN_WORDS) {
+    this.mastery.clear();
+    for (const w of this.wordPool) {
       this.mastery.set(w.id, 0);
     }
   }
@@ -82,7 +108,7 @@ export class MandarinPromptScheduler {
   }
 
   public restoreMastery(map: Record<string, number>): void {
-    for (const w of LEVEL1_MANDARIN_WORDS) {
+    for (const w of this.wordPool) {
       const v = map[w.id];
       this.mastery.set(w.id, typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(5, Math.round(v))) : 0);
     }
@@ -97,7 +123,7 @@ export class MandarinPromptScheduler {
       this.active = null;
     }
     if (!this.active && phaseIndex >= 1 && phaseIndex <= 4 && elapsedSec >= this.nextCalloutAt) {
-      const candidates = LEVEL1_MANDARIN_WORDS.filter(
+      const candidates = this.wordPool.filter(
         (w) => w.trigger && unlockedTriggers.includes(w.trigger),
       );
       if (candidates.length > 0) {
@@ -153,12 +179,16 @@ function shuffleInPlace<T>(arr: T[], rng: () => number): T[] {
   return arr;
 }
 
-export function buildQuizQuestions(count = 3, rng: () => number = Math.random): QuizQuestion[] {
-  const pool = shuffleInPlace([...LEVEL1_MANDARIN_WORDS], rng);
+export function buildQuizQuestions(
+  count = 3,
+  rng: () => number = Math.random,
+  words: MandarinWord[] = LEVEL1_MANDARIN_WORDS,
+): QuizQuestion[] {
+  const pool = shuffleInPlace([...words], rng);
   const targets = pool.slice(0, Math.min(count, pool.length));
   return targets.map((target) => {
     const distractors = shuffleInPlace(
-      LEVEL1_MANDARIN_WORDS.filter((w) => w.id !== target.id),
+      words.filter((w) => w.id !== target.id),
       rng,
     ).slice(0, 3);
     const choices = shuffleInPlace([target, ...distractors], rng);

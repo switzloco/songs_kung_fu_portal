@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -110,7 +111,13 @@ def main() -> None:
         manifest_script = ROOT / "scripts" / "build_concept_manifest.py"
         if manifest_script.exists():
             print(f"Refreshing concept manifest ({new_concepts} new PNGs)...")
-            subprocess.check_call([sys.executable, str(manifest_script)])
+            uv_bin = shutil.which("uv")
+            cmd = (
+                [uv_bin, "run", "--with", "pillow", "python", str(manifest_script)]
+                if uv_bin
+                else [sys.executable, str(manifest_script)]
+            )
+            subprocess.check_call(cmd)
 
 
 if __name__ == "__main__":

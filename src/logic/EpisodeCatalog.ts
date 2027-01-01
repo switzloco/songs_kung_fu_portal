@@ -1,5 +1,7 @@
 import type { WeaponId } from './WeaponCatalog';
 
+export type LevelNumber = 1 | 2;
+
 export type PhaseKind =
   | 'warmup'
   | 'scouts'
@@ -131,6 +133,102 @@ export const LEVEL_1_EPISODE: EpisodeDef = {
     },
   ]),
 };
+
+export const LEVEL_2_EPISODE: EpisodeDef = {
+  number: 2,
+  title: 'Wind of the Mirror',
+  hanzi: '镜风初起',
+  totalDurationSec: 300,
+  phases: buildPhases([
+    {
+      kind: 'warmup',
+      title: 'Fan Snap Warmup',
+      hanzi: '开扇热身',
+      pinyin: 'kāi shàn',
+      subtitle: 'Kung Fu Fan (扇 shàn) unlocked! Click/J snaps wind waves — Right-Click/L unleashes a 3-lane gust!',
+      durationSec: 16,
+      portalOpen: false,
+      unlockWeapons: ['broadsword', 'fan'],
+      coachVoiceKey: 'coach_l2_welcome',
+      spawnIntervalSec: 0,
+      maxConcurrent: 0,
+    },
+    {
+      kind: 'scouts',
+      title: 'Wind Gust Volley!',
+      hanzi: '狂风来袭',
+      pinyin: 'fēng',
+      subtitle: 'Press 2 for Fan (扇) or 1 for Broadsword (刀)! Blast crimson wind crescents!',
+      durationSec: 58,
+      portalOpen: true,
+      unlockWeapons: ['broadsword', 'fan'],
+      coachVoiceKey: 'coach_l2_swarm',
+      spawnIntervalSec: 1.45,
+      maxConcurrent: 6,
+    },
+    {
+      kind: 'imps_deflect',
+      title: 'Sky Swarm Storm!',
+      hanzi: '飞怪风暴',
+      pinyin: 'kuài fǎnjī',
+      subtitle: 'Flying Hover-Imps everywhere! Snap your Fan (扇) to slice waves & bounce plasma orbs!',
+      durationSec: 65,
+      portalOpen: true,
+      unlockWeapons: ['broadsword', 'fan'],
+      coachVoiceKey: 'coach_fan_unlock',
+      spawnIntervalSec: 1.35,
+      maxConcurrent: 7,
+    },
+    {
+      kind: 'bruiser_rush',
+      title: 'Twin Shield Gauntlet!',
+      hanzi: '双盾猛攻',
+      pinyin: 'hùdùn',
+      subtitle: 'Swap 1 (刀 Broadsword) or Kick (Space) to crack amber shields, then 2 (扇 Fan) to sweep!',
+      durationSec: 70,
+      portalOpen: true,
+      unlockWeapons: ['broadsword', 'fan'],
+      coachVoiceKey: 'coach_mabu_dodge',
+      spawnIntervalSec: 1.55,
+      maxConcurrent: 6,
+    },
+    {
+      kind: 'boss_xingba',
+      title: 'Boss: Gale Commander Feng-Mo (扇)',
+      hanzi: '风魔首领战',
+      pinyin: 'Fēngmó shǒulǐng',
+      subtitle: 'Deflect orbs with your Fan (扇), squat 马步 (S), and unleash Dragon Qi Wave (Q/E)!',
+      durationSec: 71,
+      portalOpen: true,
+      unlockWeapons: ['broadsword', 'fan'],
+      coachVoiceKey: 'coach_l2_boss',
+      spawnIntervalSec: 1.95,
+      maxConcurrent: 6,
+    },
+    {
+      kind: 'cooldown',
+      title: 'Calm the Wind & Salute',
+      hanzi: '收扇敬礼',
+      pinyin: 'xièxie shīfu',
+      subtitle: 'Incredible Fan mastery! Salute Master Song — 谢谢师父! (Bo Staff 棍 unlocks Lvl 3!)',
+      durationSec: 20,
+      portalOpen: false,
+      unlockWeapons: ['broadsword', 'fan'],
+      coachVoiceKey: 'coach_l2_victory',
+      spawnIntervalSec: 0,
+      maxConcurrent: 0,
+    },
+  ]),
+};
+
+export const EPISODES: Record<LevelNumber, EpisodeDef> = {
+  1: LEVEL_1_EPISODE,
+  2: LEVEL_2_EPISODE,
+};
+
+export function getEpisode(level: LevelNumber): EpisodeDef {
+  return EPISODES[level] ?? LEVEL_1_EPISODE;
+}
 
 export function getPhaseAtTime(elapsedSec: number, ep: EpisodeDef = LEVEL_1_EPISODE): LevelPhase {
   const clamped = Math.max(0, Math.min(elapsedSec, ep.totalDurationSec - 0.001));

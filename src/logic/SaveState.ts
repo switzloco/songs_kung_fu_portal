@@ -40,6 +40,7 @@ export interface SavedStatsSnapshot {
 export interface SavedRunState {
   version: 1;
   savedAt: number;
+  level?: 1 | 2;
   studentId: StudentId;
   elapsed: number;
   hp: number;
@@ -147,6 +148,7 @@ export function parseRunState(raw: string | null, nowMs = Date.now()): SavedRunS
     return {
       version: 1,
       savedAt: obj.savedAt,
+      level: obj.level === 2 ? 2 : 1,
       studentId,
       elapsed,
       hp: Math.max(1, hp),
@@ -242,5 +244,6 @@ export function formatResumeSummary(state: SavedRunState): string {
   const mm = Math.floor(remain / 60);
   const ss = String(remain % 60).padStart(2, '0');
   const name = STUDENT_PROFILES[state.studentId]?.name ?? 'Student';
-  return `${name} • ${mm}:${ss} left • ${state.stats.score.toLocaleString()} pts`;
+  const lvlPrefix = state.level === 2 ? 'L2 • ' : '';
+  return `${lvlPrefix}${name} • ${mm}:${ss} left • ${state.stats.score.toLocaleString()} pts`;
 }

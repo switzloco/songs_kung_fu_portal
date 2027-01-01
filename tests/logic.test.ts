@@ -7,8 +7,14 @@ import {
   resolveStrike,
   type CombatEnemyState,
 } from '../src/logic/CombatRules';
-import { getNextPhaseStartTime, getPhaseAtTime, LEVEL_1_EPISODE } from '../src/logic/EpisodeCatalog';
-import { buildQuizQuestions, LEVEL1_MANDARIN_WORDS, MandarinPromptScheduler } from '../src/logic/MandarinDeck';
+import { getNextPhaseStartTime, getPhaseAtTime, LEVEL_1_EPISODE, LEVEL_2_EPISODE } from '../src/logic/EpisodeCatalog';
+import {
+  buildQuizQuestions,
+  getMandarinWordsForLevel,
+  LEVEL1_MANDARIN_WORDS,
+  LEVEL2_MANDARIN_WORDS,
+  MandarinPromptScheduler,
+} from '../src/logic/MandarinDeck';
 import { MotionClassifier } from '../src/logic/MotionClassifier';
 import {
   formatResumeSummary,
@@ -73,6 +79,22 @@ describe('EpisodeCatalog Level 1', () => {
     expect(getNextPhaseStartTime(10)).toBe(18);
     expect(getNextPhaseStartTime(45)).toBe(80);
     expect(getNextPhaseStartTime(290)).toBe(300);
+  });
+
+  test('LEVEL_2_EPISODE is 300s across 6 phases and unlocks Fan only (Staff stays locked)', () => {
+    expect(LEVEL_2_EPISODE.number).toBe(2);
+    expect(LEVEL_2_EPISODE.totalDurationSec).toBe(300);
+    expect(LEVEL_2_EPISODE.phases.length).toBe(6);
+    const sum = LEVEL_2_EPISODE.phases.reduce((acc, p) => acc + p.durationSec, 0);
+    expect(sum).toBe(300);
+    for (const p of LEVEL_2_EPISODE.phases) {
+      expect(p.unlockWeapons).toEqual(['broadsword', 'fan']);
+    }
+    expect(getMandarinWordsForLevel(2)).toBe(LEVEL2_MANDARIN_WORDS);
+    const ids = new Set(LEVEL2_MANDARIN_WORDS.map((w) => w.id));
+    for (const req of ['shan', 'feng', 'kai', 'kuai', 'zhuan']) {
+      expect(ids.has(req)).toBe(true);
+    }
   });
 });
 
@@ -313,5 +335,14 @@ describe('SaveState (Refresh & Resume)', () => {
     expect(parseRunState(serializeRunState({ ...baseSave, savedAt: now - 25 * 3600 * 1000 }), now)).toBeNull();
     expect(parseRunState(serializeRunState({ ...baseSave, elapsed: 299.5 }), now)).toBeNull();
     expect(parseRunState(serializeRunState({ ...baseSave, hp: 0 }), now)).toBeNull();
+  });
+
+  test('preserves Level 2 and active Fan weapon on round-trip', () => {
+    const l2Save: SavedRunState = { ...baseSave, level: 2, activeWeapon: 'fan' };
+    const parsed = parseRunState(serializeRunState(l2Save), now);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.level).toBe(2);
+    expect(parsed!.activeWeapon).toBe('fan');
+    expect(formatResumeSummary(parsed!)).toBe('L2 • Alma • 4:12 left • 1,240 pts');
   });
 });

@@ -1,14 +1,14 @@
 {
   "project": "Song's Kung Fu Portal",
-  "total": 46,
+  "total": 90,
   "categories": {
     "aliens": 11,
     "heroes": 6,
-    "studio": 17,
+    "studio": 61,
     "weapons": 12
   },
   "sources": {
-    "ai_concept": 30,
+    "ai_concept": 74,
     "procedural_3d_render": 16
   },
   "items": [
@@ -341,6 +341,446 @@
       "pinyin": "jiǎngbēi",
       "file": "assets/concepts/prop_wushu_trophy.png",
       "size_kb": 545.1
+    },
+    {
+      "id": "studio_breaking_board_gold_trim",
+      "title": "Studio Breaking Board Gold Trim",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_breaking_board_gold_trim.png",
+      "size_kb": 1136.1
+    },
+    {
+      "id": "studio_breaking_board_teal_portal",
+      "title": "Studio Breaking Board Teal Portal",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_breaking_board_teal_portal.png",
+      "size_kb": 802.2
+    },
+    {
+      "id": "studio_crash_mat_stack_crimson_red",
+      "title": "Studio Crash Mat Stack Crimson Red",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_crash_mat_stack_crimson_red.png",
+      "size_kb": 839.8
+    },
+    {
+      "id": "studio_crash_mat_stack_gold_trim",
+      "title": "Studio Crash Mat Stack Gold Trim",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_crash_mat_stack_gold_trim.png",
+      "size_kb": 1093.7
+    },
+    {
+      "id": "studio_crash_mat_stack_ivory_zen",
+      "title": "Studio Crash Mat Stack Ivory Zen",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_crash_mat_stack_ivory_zen.png",
+      "size_kb": 493.4
+    },
+    {
+      "id": "studio_crash_mat_stack_jade_green",
+      "title": "Studio Crash Mat Stack Jade Green",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_crash_mat_stack_jade_green.png",
+      "size_kb": 906.0
+    },
+    {
+      "id": "studio_crash_mat_stack_obsidian_black",
+      "title": "Studio Crash Mat Stack Obsidian Black",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_crash_mat_stack_obsidian_black.png",
+      "size_kb": 1061.5
+    },
+    {
+      "id": "studio_crash_mat_stack_royal_blue",
+      "title": "Studio Crash Mat Stack Royal Blue",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_crash_mat_stack_royal_blue.png",
+      "size_kb": 293.8
+    },
+    {
+      "id": "studio_crash_mat_stack_slate_grey",
+      "title": "Studio Crash Mat Stack Slate Grey",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_crash_mat_stack_slate_grey.png",
+      "size_kb": 651.3
+    },
+    {
+      "id": "studio_focus_mitt_crimson_red",
+      "title": "Studio Focus Mitt Crimson Red",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_focus_mitt_crimson_red.png",
+      "size_kb": 768.8
+    },
+    {
+      "id": "studio_focus_mitt_jade_green",
+      "title": "Studio Focus Mitt Jade Green",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_focus_mitt_jade_green.png",
+      "size_kb": 715.0
+    },
+    {
+      "id": "studio_focus_mitt_obsidian_black",
+      "title": "Studio Focus Mitt Obsidian Black",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_focus_mitt_obsidian_black.png",
+      "size_kb": 786.8
+    },
+    {
+      "id": "studio_focus_mitt_royal_blue",
+      "title": "Studio Focus Mitt Royal Blue",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_focus_mitt_royal_blue.png",
+      "size_kb": 908.6
+    },
+    {
+      "id": "studio_focus_mitt_slate_grey",
+      "title": "Studio Focus Mitt Slate Grey",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_focus_mitt_slate_grey.png",
+      "size_kb": 760.8
+    },
+    {
+      "id": "studio_kick_shield_crimson_red",
+      "title": "Studio Kick Shield Crimson Red",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_kick_shield_crimson_red.png",
+      "size_kb": 789.2
+    },
+    {
+      "id": "studio_kick_shield_gold_trim",
+      "title": "Studio Kick Shield Gold Trim",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_kick_shield_gold_trim.png",
+      "size_kb": 746.2
+    },
+    {
+      "id": "studio_kick_shield_ivory_zen",
+      "title": "Studio Kick Shield Ivory Zen",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_kick_shield_ivory_zen.png",
+      "size_kb": 1141.7
+    },
+    {
+      "id": "studio_kick_shield_jade_green",
+      "title": "Studio Kick Shield Jade Green",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_kick_shield_jade_green.png",
+      "size_kb": 838.8
+    },
+    {
+      "id": "studio_kick_shield_obsidian_black",
+      "title": "Studio Kick Shield Obsidian Black",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_kick_shield_obsidian_black.png",
+      "size_kb": 774.0
+    },
+    {
+      "id": "studio_kick_shield_royal_blue",
+      "title": "Studio Kick Shield Royal Blue",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_kick_shield_royal_blue.png",
+      "size_kb": 804.6
+    },
+    {
+      "id": "studio_kick_shield_slate_grey",
+      "title": "Studio Kick Shield Slate Grey",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_kick_shield_slate_grey.png",
+      "size_kb": 818.0
+    },
+    {
+      "id": "studio_kick_shield_teal_portal",
+      "title": "Studio Kick Shield Teal Portal",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_kick_shield_teal_portal.png",
+      "size_kb": 1381.0
+    },
+    {
+      "id": "studio_mirror_frame_crimson_red",
+      "title": "Studio Mirror Frame Crimson Red",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_mirror_frame_crimson_red.png",
+      "size_kb": 519.1
+    },
+    {
+      "id": "studio_mirror_frame_gold_trim",
+      "title": "Studio Mirror Frame Gold Trim",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_mirror_frame_gold_trim.png",
+      "size_kb": 1115.8
+    },
+    {
+      "id": "studio_mirror_frame_jade_green",
+      "title": "Studio Mirror Frame Jade Green",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_mirror_frame_jade_green.png",
+      "size_kb": 461.7
+    },
+    {
+      "id": "studio_mirror_frame_obsidian_black",
+      "title": "Studio Mirror Frame Obsidian Black",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_mirror_frame_obsidian_black.png",
+      "size_kb": 510.5
+    },
+    {
+      "id": "studio_mirror_frame_royal_blue",
+      "title": "Studio Mirror Frame Royal Blue",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_mirror_frame_royal_blue.png",
+      "size_kb": 534.2
+    },
+    {
+      "id": "studio_mirror_frame_slate_grey",
+      "title": "Studio Mirror Frame Slate Grey",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_mirror_frame_slate_grey.png",
+      "size_kb": 399.3
+    },
+    {
+      "id": "studio_mirror_frame_teal_portal",
+      "title": "Studio Mirror Frame Teal Portal",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_mirror_frame_teal_portal.png",
+      "size_kb": 879.4
+    },
+    {
+      "id": "studio_puzzle_mat_tile_crimson_red",
+      "title": "Studio Puzzle Mat Tile Crimson Red",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_puzzle_mat_tile_crimson_red.png",
+      "size_kb": 984.5
+    },
+    {
+      "id": "studio_puzzle_mat_tile_gold_trim",
+      "title": "Studio Puzzle Mat Tile Gold Trim",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_puzzle_mat_tile_gold_trim.png",
+      "size_kb": 581.7
+    },
+    {
+      "id": "studio_puzzle_mat_tile_ivory_zen",
+      "title": "Studio Puzzle Mat Tile Ivory Zen",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_puzzle_mat_tile_ivory_zen.png",
+      "size_kb": 1136.3
+    },
+    {
+      "id": "studio_puzzle_mat_tile_jade_green",
+      "title": "Studio Puzzle Mat Tile Jade Green",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_puzzle_mat_tile_jade_green.png",
+      "size_kb": 1128.1
+    },
+    {
+      "id": "studio_puzzle_mat_tile_obsidian_black",
+      "title": "Studio Puzzle Mat Tile Obsidian Black",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_puzzle_mat_tile_obsidian_black.png",
+      "size_kb": 1013.6
+    },
+    {
+      "id": "studio_puzzle_mat_tile_royal_blue",
+      "title": "Studio Puzzle Mat Tile Royal Blue",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_puzzle_mat_tile_royal_blue.png",
+      "size_kb": 726.4
+    },
+    {
+      "id": "studio_puzzle_mat_tile_teal_portal",
+      "title": "Studio Puzzle Mat Tile Teal Portal",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_puzzle_mat_tile_teal_portal.png",
+      "size_kb": 1064.5
+    },
+    {
+      "id": "studio_wavemaster_bag_crimson_red",
+      "title": "Studio Wavemaster Bag Crimson Red",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_wavemaster_bag_crimson_red.png",
+      "size_kb": 433.6
+    },
+    {
+      "id": "studio_wavemaster_bag_gold_trim",
+      "title": "Studio Wavemaster Bag Gold Trim",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_wavemaster_bag_gold_trim.png",
+      "size_kb": 357.8
+    },
+    {
+      "id": "studio_wavemaster_bag_ivory_zen",
+      "title": "Studio Wavemaster Bag Ivory Zen",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_wavemaster_bag_ivory_zen.png",
+      "size_kb": 356.9
+    },
+    {
+      "id": "studio_wavemaster_bag_jade_green",
+      "title": "Studio Wavemaster Bag Jade Green",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_wavemaster_bag_jade_green.png",
+      "size_kb": 348.4
+    },
+    {
+      "id": "studio_wavemaster_bag_obsidian_black",
+      "title": "Studio Wavemaster Bag Obsidian Black",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_wavemaster_bag_obsidian_black.png",
+      "size_kb": 408.9
+    },
+    {
+      "id": "studio_wavemaster_bag_royal_blue",
+      "title": "Studio Wavemaster Bag Royal Blue",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_wavemaster_bag_royal_blue.png",
+      "size_kb": 373.0
+    },
+    {
+      "id": "studio_wavemaster_bag_slate_grey",
+      "title": "Studio Wavemaster Bag Slate Grey",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_wavemaster_bag_slate_grey.png",
+      "size_kb": 335.7
+    },
+    {
+      "id": "studio_wavemaster_bag_teal_portal",
+      "title": "Studio Wavemaster Bag Teal Portal",
+      "category": "studio",
+      "source": "ai_concept",
+      "hanzi": "武馆",
+      "pinyin": "wǔguǎn",
+      "file": "assets/concepts/studio_wavemaster_bag_teal_portal.png",
+      "size_kb": 445.8
     },
     {
       "id": "weapon_bostaff",

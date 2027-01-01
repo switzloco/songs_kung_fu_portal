@@ -11,14 +11,16 @@ import {
   type Posture,
 } from '../logic/CombatRules';
 import {
+  getEpisode,
   getNextPhaseStartTime,
   getPhaseAtTime,
-  LEVEL_1_EPISODE,
+  type EpisodeDef,
+  type LevelNumber,
 } from '../logic/EpisodeCatalog';
 import {
   buildQuizQuestions,
+  getMandarinWordsForLevel,
   getToneColor,
-  LEVEL1_MANDARIN_WORDS,
   MandarinPromptScheduler,
   type ActionTrigger,
   type QuizQuestion,
@@ -92,6 +94,7 @@ export class GameApp {
   private autosaveTimer = 0;
 
   private mode: GameMode = 'title';
+  private levelNumber: LevelNumber = 1;
   private studentId: StudentId = 'hugo';
   private subs: SubtitleSettings = { hanzi: true, pinyin: true, en: true };
   private workoutIntensity: 'desk' | 'active' = 'active';
@@ -296,8 +299,9 @@ export class GameApp {
     (window as unknown as Record<string, unknown>).__SKF_DEBUG__ = {
       getState: () => ({
         mode: this.mode,
+        level: this.levelNumber,
         elapsed: Math.round(this.elapsed * 10) / 10,
-        phase: getPhaseAtTime(this.elapsed).kind,
+        phase: getPhaseAtTime(this.elapsed, this.getEpisode()).kind,
         hp: this.hp,
         qi: Math.round(this.qi),
         score: this.stats.score,
@@ -368,7 +372,27 @@ export class GameApp {
         this.enemies.push(e);
       },
       triggerVictory: () => this.finishLevel(true),
+      startLevel: (n: 1 | 2) => this.startGame(n),
     };
+  }
+
+  private getEpisode(): EpisodeDef {
+    return getEpisode(this.levelNumber);
+  }
+
+  private syncLevelCards(): void {
+    document.querySelectorAll('#level-cards .level-card').forEach((el) => {
+      const btn = el as HTMLButtonElement;
+      const lvl = Number(btn.dataset.level) === 2 ? 2 : 1;
+      btn.classList.toggle('selected', lvl === this.levelNumber);
+    });
+    const startBtn = document.getElementById('btn-start');
+    if (startBtn) {
+      startBtn.textContent =
+        this.levelNumber === 2
+          ? 'PLAY LEVEL 2 (5:00) 扇'
+          : 'START LEVEL 1 (5:00)';
+    }
   }
 
   private onResize(): void {
@@ -390,7 +414,20 @@ export class GameApp {
     });
     document.getElementById('btn-start')?.addEventListener('click', () => {
       this.audio.unlock();
-      this.startGame();
+      this.startGame(this.levelNumber);
+    });
+    document.querySelectorAll('#level-cards .level-card').forEach((el) => {
+      el.addEventListener('click', () => {
+        const lvl: LevelNumber = Number((el as HTMLElement).dataset.level) === 2 ? 2 : 1;
+        this.levelNumber = lvl;
+        this.syncLevelCards();
+        this.audio.unlock();
+        this.audio.playVoice(lvl === 2 ? 'shan' : 'dao', false);
+      });
+    });
+    document.getElementById('btn-debrief-next-level')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.startGame(2);
     });
     document.getElementById('btn-gallery')?.addEventListener('click', () => {
       this.audio.unlock();
@@ -530,7 +567,7 @@ export class GameApp {
       btn.style.setProperty('--wpn-col', w.colorHex);
       btn.innerHTML = `
         <span class="wpn-key">${w.slot}</span>
-        ${!unlocked ? `<span class="wpn-lock">${w.lockBadge}</span>` : `<span class="wpn-active-tag">LVL 1</span>`}
+        ${!unlocked ? `<span class="wpn-lock">${w.lockBadge}</span>` : `<span class="wpn-active-tag">LVL ${w.unlockLevel}</span>`}
         <img class="wpn-thumb" src="${w.thumb}" alt="${w.name}" />
         <div class="wpn-text">
           <span class="wpn-zh">${w.hanzi} <small>${w.pinyin}</small></span>
@@ -657,7 +694,11 @@ export class GameApp {
     this.pickups = [];
   }
 
-  public startGame(): void {
+  public startGame(level?: LevelNumber): void {
+    if (level === 1 || level === 2) {
+      this.levelNumber = level;
+    }
+    this.syncLevelCards();
     this.clearEntities();
     this.mode = 'playing';
     this.elapsed = 0;
@@ -667,12 +708,12 @@ export class GameApp {
     this.lane = 0;
     this.targetX = 0;
     this.posture = 'standing';
-    this.activeWeapon = 'broadsword';
-    this.unlockedWeapons = getUnlockedWeaponsForLevel(1);
+    this.unlockedWeapons = getUnlockedWeaponsForLevel(this.levelNumber);
+    this.activeWeapon = this.levelNumber === 2 ? 'fan' : 'broadsword';
     this.boardReady = true;
     this.boardRespawnTimer = 0;
     this.spawnCooldown = 0.65;
-    this.bossStrafeTimer = 3.2;
+    this.bossStrafeTimer = this.levelNumber === 2 ? 2.5 : 3.2;
     this.lastComboMilestone = 0;
     this.hurtFlashTimer = 0;
     this.autosaveTimer = 0;
@@ -680,13 +721,14 @@ export class GameApp {
     clearRunFromStorage();
     this.refreshResumeButton(null);
     this.stats.reset();
+    this.mandarin.setWordPool(getMandarinWordsForLevel(this.levelNumber));
     this.mandarin.reset();
 
     this.studio.setActivePlayer(this.studentId);
     this.studio.setPortalOpen(false);
     this.studio.setUnlockedRackVisibility(this.unlockedWeapons);
     this.studentRig.setStudent(this.studentId);
-    this.studentRig.setWeapon('broadsword');
+    this.studentRig.setWeapon(this.activeWeapon);
 
     document.getElementById('screen-title')?.classList.add('hidden');
     document.getElementById('screen-pause')?.classList.add('hidden');
@@ -745,6 +787,7 @@ export class GameApp {
     const state: SavedRunState = {
       version: 1,
       savedAt: Date.now(),
+      level: this.levelNumber,
       studentId: this.studentId,
       elapsed: this.elapsed,
       hp: this.hp,
@@ -773,6 +816,8 @@ export class GameApp {
 
   private restoreFromSave(saved: SavedRunState, startPaused: boolean): void {
     this.clearEntities();
+    this.levelNumber = saved.level === 2 ? 2 : 1;
+    this.syncLevelCards();
     this.studentId = saved.studentId;
     this.elapsed = saved.elapsed;
     this.hp = saved.hp;
@@ -780,15 +825,18 @@ export class GameApp {
     this.lane = saved.lane;
     this.targetX = laneToX(saved.lane);
     this.posture = 'standing';
-    this.activeWeapon = 'broadsword';
-    this.unlockedWeapons = getUnlockedWeaponsForLevel(1);
+    this.unlockedWeapons = getUnlockedWeaponsForLevel(this.levelNumber);
+    this.activeWeapon = this.unlockedWeapons.includes(saved.activeWeapon)
+      ? saved.activeWeapon
+      : this.unlockedWeapons[0];
     this.thirdPerson = saved.thirdPerson;
     this.stats.loadSnapshot(saved.stats);
+    this.mandarin.setWordPool(getMandarinWordsForLevel(this.levelNumber));
     this.mandarin.restoreMastery(saved.mandarinMastery);
     this.lastComboMilestone = Math.floor(this.stats.combo / 5) * 5;
     this.autosaveTimer = 0;
 
-    const phase = getPhaseAtTime(this.elapsed);
+    const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
     this.currentPhaseIdx = phase.index;
     this.coachText = phase.subtitle;
     this.coachZh = phase.hanzi;
@@ -798,7 +846,7 @@ export class GameApp {
     this.studio.setPortalOpen(phase.portalOpen);
     this.studio.setUnlockedRackVisibility(this.unlockedWeapons);
     this.studentRig.setStudent(this.studentId);
-    this.studentRig.setWeapon('broadsword');
+    this.studentRig.setWeapon(this.activeWeapon);
     this.masterSong.setHoldingBoard(phase.kind === 'warmup');
     this.audio.setIntensity(phase.kind === 'boss_xingba' ? 'boss' : phase.portalOpen ? 'combat' : 'calm');
 
@@ -863,8 +911,9 @@ export class GameApp {
 
   private skipPhase(): void {
     if (this.mode !== 'playing') return;
-    const next = getNextPhaseStartTime(this.elapsed);
-    if (next >= LEVEL_1_EPISODE.totalDurationSec) {
+    const ep = this.getEpisode();
+    const next = getNextPhaseStartTime(this.elapsed, ep);
+    if (next >= ep.totalDurationSec) {
       this.finishLevel(true);
       return;
     }
@@ -874,11 +923,12 @@ export class GameApp {
   }
 
   private checkPhaseTransition(): void {
-    const phase = getPhaseAtTime(this.elapsed);
+    const ep = this.getEpisode();
+    const phase = getPhaseAtTime(this.elapsed, ep);
     if (phase.index === this.currentPhaseIdx) return;
     this.currentPhaseIdx = phase.index;
 
-    this.unlockedWeapons = getUnlockedWeaponsForLevel(1);
+    this.unlockedWeapons = getUnlockedWeaponsForLevel(this.levelNumber);
     this.studio.setUnlockedRackVisibility(this.unlockedWeapons);
     this.studio.setPortalOpen(phase.portalOpen);
 
@@ -890,30 +940,45 @@ export class GameApp {
       this.audio.setIntensity('calm');
       this.masterSong.setHoldingBoard(true);
       this.masterSong.play('bow', 1.2);
-      this.audio.playVoice('coach_welcome');
+      this.audio.playVoice(phase.coachVoiceKey);
     } else if (phase.kind === 'scouts') {
       this.audio.setIntensity('combat');
       this.masterSong.setHoldingBoard(false);
       this.audio.sfxPortal();
-      this.audio.playVoice('coach_breach');
-      this.spawnBannerPop('PORTAL OPEN!', '镜门开启! SLASH WITH 刀!');
+      this.audio.playVoice(phase.coachVoiceKey);
+      this.spawnBannerPop(
+        this.levelNumber === 2 ? 'WIND GUST VOLLEY!' : 'PORTAL OPEN!',
+        this.levelNumber === 2 ? '狂风来袭! SNAP 扇 FAN!' : '镜门开启! SLASH WITH 刀!',
+      );
       this.fx.addShake(0.35);
     } else if (phase.kind === 'imps_deflect') {
       this.audio.setIntensity('combat');
       this.audio.sfxGong();
-      this.audio.playVoice('coach_scout_intro');
-      this.spawnBannerPop('FAST WAVE!', '右击/拖拽 — BROADSWOARD WIND WAVE!');
+      this.audio.playVoice(phase.coachVoiceKey);
+      this.spawnBannerPop(
+        this.levelNumber === 2 ? 'SKY SWARM STORM!' : 'FAST WAVE!',
+        this.levelNumber === 2 ? '右击/L — 3-LANE HURRICANE 扇!' : '右击/拖拽 — BROADSWOARD WIND WAVE!',
+      );
     } else if (phase.kind === 'bruiser_rush') {
       this.audio.setIntensity('combat');
       this.audio.sfxGong();
-      this.audio.playVoice('coach_mabu_dodge');
+      this.audio.playVoice(phase.coachVoiceKey);
       this.spawnBannerPop('SHIELD RUSH!', '踢 (KICK) & 刀 (DAO) SMASH SHIELDS!');
     } else if (phase.kind === 'boss_xingba') {
       this.audio.setIntensity('boss');
       this.audio.sfxGong();
-      this.audio.playVoice('coach_broadsword_unlock');
-      this.spawnBannerPop('BOSS: XING-BA!', '马步 SQUAT & 刀 CLEAVE!');
+      this.audio.playVoice(phase.coachVoiceKey);
+      this.spawnBannerPop(
+        this.levelNumber === 2 ? 'BOSS: FENG-MO!' : 'BOSS: XING-BA!',
+        this.levelNumber === 2 ? '扇 风魔首领! DEFLECT & SQUAT 马步!' : '马步 SQUAT & 刀 CLEAVE!',
+      );
       const boss = spawnEnemy(this.nextEntityId++, 'boss', 0);
+      if (this.levelNumber === 2) {
+        boss.state.maxHp = 520;
+        boss.state.hp = 520;
+        boss.state.shieldHp = 100;
+        boss.baseSpeed = 1.65;
+      }
       this.scene.add(boss.group);
       this.enemies.push(boss);
     } else if (phase.kind === 'cooldown') {
@@ -921,8 +986,11 @@ export class GameApp {
       this.clearEntities();
       this.masterSong.play('bow', 2.4);
       this.audio.sfxSuccess();
-      this.audio.playVoice('coach_victory');
-      this.spawnBannerPop('MIRROR SEALED!', '谢谢师父! Fan (扇) Unlocks Lvl 2!');
+      this.audio.playVoice(phase.coachVoiceKey);
+      this.spawnBannerPop(
+        this.levelNumber === 2 ? 'WIND CALMED!' : 'MIRROR SEALED!',
+        this.levelNumber === 2 ? '谢谢师父! Staff (棍) Unlocks Lvl 3!' : '谢谢师父! Fan (扇) Unlocks Lvl 2!',
+      );
     }
 
     this.renderWeaponBar();
@@ -951,7 +1019,7 @@ export class GameApp {
   }
 
   private aimLaneFromPointer(clientX: number, clientY: number): void {
-    const phase = getPhaseAtTime(this.elapsed);
+    const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
     if (phase.kind === 'warmup') return;
     this.pointerNdc.set(
       (clientX / window.innerWidth) * 2 - 1,
@@ -1081,15 +1149,24 @@ export class GameApp {
       spec.colorInt,
       isHeavy ? 0.85 : (side ?? 1) * 0.55,
     );
-    if (this.activeWeapon === 'staff') this.audio.sfxStaff();
-    else if (this.activeWeapon === 'fan') this.audio.sfxFan();
-    else this.audio.sfxBroadsword(this.stats.combo);
-    this.mandarin.markPracticed('dao');
-    this.checkMandarinTrigger('weapon_broadsword');
+    if (this.activeWeapon === 'staff') {
+      this.audio.sfxStaff();
+      this.mandarin.markPracticed('gun');
+      this.checkMandarinTrigger('weapon_staff');
+    } else if (this.activeWeapon === 'fan') {
+      this.audio.sfxFan(this.stats.combo);
+      this.mandarin.markPracticed('shan');
+      this.mandarin.markPracticed('feng');
+      this.checkMandarinTrigger('weapon_fan');
+    } else {
+      this.audio.sfxBroadsword(this.stats.combo);
+      this.mandarin.markPracticed('dao');
+      this.checkMandarinTrigger('weapon_broadsword');
+    }
     this.checkMandarinTrigger('punch');
 
     // Warmup pine board break interaction!
-    const phase = getPhaseAtTime(this.elapsed);
+    const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
     if (phase.kind === 'warmup' && this.boardReady) {
       this.breakWarmupBoard();
       return;
@@ -1100,7 +1177,7 @@ export class GameApp {
       for (const proj of this.projectiles) {
         if (!proj.fromPlayer && !proj.dead && proj.z > -1.8 && proj.z < 3.4 && Math.abs(proj.lane - this.lane) <= 1) {
           proj.fromPlayer = true;
-          proj.velZ = -16;
+          proj.velZ = this.activeWeapon === 'fan' ? -19.5 : -16;
           proj.damage = 65;
           (proj.mesh.material as THREE.MeshBasicMaterial).color.setHex(0x38e8ff);
           this.stats.orbsReflected += 1;
@@ -1114,26 +1191,36 @@ export class GameApp {
       }
     }
 
-    // Heavy Broadsword slash (Right-Click / Drag-Slash / L) or Fan fires a fast wind wave!
+    // Heavy Broadsword slash or Fan wind waves (Fan heavy unleashes a 3-lane Hurricane Gust!)
     if (isHeavy || spec.firesProjectile) {
-      const wave = new THREE.Mesh(
-        new THREE.TorusGeometry(0.52, 0.085, 8, 20, Math.PI),
-        new THREE.MeshBasicMaterial({ color: this.activeWeapon === 'fan' ? 0x34d399 : 0xfb923c }),
-      );
-      wave.position.set(laneToX(this.lane), 1.38, 2.0);
-      this.scene.add(wave);
-      this.projectiles.push({
-        mesh: wave,
-        lane: this.lane,
-        x: laneToX(this.lane),
-        y: 1.38,
-        z: 2.0,
-        velZ: -15.5,
-        fromPlayer: true,
-        isFanWave: true,
-        damage: isHeavy ? spec.heavyDamage : spec.damage,
-        dead: false,
-      });
+      const waveLanes: LaneIndex[] =
+        this.activeWeapon === 'fan' && isHeavy ? [-1, 0, 1] : [this.lane];
+      const waveColor = this.activeWeapon === 'fan' ? 0xfb7185 : 0xfb923c;
+      const waveVel = this.activeWeapon === 'fan' ? (isHeavy ? -19.5 : -18.5) : -15.5;
+      if (this.activeWeapon === 'fan' && isHeavy) {
+        this.fx.spawnCalloutSprite(new THREE.Vector3(laneToX(this.lane), 1.65, 0.9), '风!', 'HURRICANE!', '#fb7185');
+        this.spawnBannerPop('HURRICANE FAN!', '狂风! fēng • 3-LANE GUST!');
+      }
+      for (const wLane of waveLanes) {
+        const wave = new THREE.Mesh(
+          new THREE.TorusGeometry(this.activeWeapon === 'fan' ? 0.58 : 0.52, 0.088, 8, 20, Math.PI),
+          new THREE.MeshBasicMaterial({ color: waveColor }),
+        );
+        wave.position.set(laneToX(wLane), 1.38, 2.0);
+        this.scene.add(wave);
+        this.projectiles.push({
+          mesh: wave,
+          lane: wLane,
+          x: laneToX(wLane),
+          y: 1.38,
+          z: 2.0,
+          velZ: waveVel,
+          fromPlayer: true,
+          isFanWave: true,
+          damage: isHeavy ? spec.heavyDamage : spec.damage,
+          dead: false,
+        });
+      }
     }
 
     // Melee strike resolution across enemies
@@ -1167,7 +1254,7 @@ export class GameApp {
     this.mandarin.markPracticed('ti');
     this.checkMandarinTrigger('kick');
 
-    const phase = getPhaseAtTime(this.elapsed);
+    const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
     if (phase.kind === 'warmup' && this.boardReady) {
       this.breakWarmupBoard();
       return;
@@ -1302,7 +1389,7 @@ export class GameApp {
   }
 
   private spawnWaveEnemy(): void {
-    const phase = getPhaseAtTime(this.elapsed);
+    const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
     if (!phase.portalOpen || this.enemies.length >= phase.maxConcurrent) return;
 
     const lanes: LaneIndex[] = [-1, 0, 1];
@@ -1337,8 +1424,11 @@ export class GameApp {
 
     const rank = computeRank(this.stats.score, this.stats.maxCombo, this.hp);
     document.getElementById('debrief-title')!.textContent = won
-      ? 'LEVEL 1 COMPLETE — MIRROR SEALED!'
+      ? this.levelNumber === 2
+        ? 'LEVEL 2 COMPLETE — WIND CALMED!'
+        : 'LEVEL 1 COMPLETE — MIRROR SEALED!'
       : 'GOOD EFFORT — TRY AGAIN!';
+    document.getElementById('btn-debrief-next-level')?.classList.toggle('hidden', !(won && this.levelNumber === 1));
     document.getElementById('debrief-rank')!.textContent = rank;
     document.getElementById('debrief-score')!.textContent = this.stats.score.toLocaleString();
     document.getElementById('debrief-combo')!.textContent = String(this.stats.maxCombo);
@@ -1347,9 +1437,10 @@ export class GameApp {
     document.getElementById('debrief-moves')!.textContent =
       `Punches: ${this.stats.punches} • Slashes: ${this.stats.weaponSlashes} • Kicks: ${this.stats.kicks} • 马步 Squats: ${this.stats.squats} • Dodges: ${this.stats.dodges}`;
 
+    const words = getMandarinWordsForLevel(this.levelNumber);
     const scroll = document.getElementById('mandarin-scroll')!;
     scroll.innerHTML = '';
-    for (const w of LEVEL1_MANDARIN_WORDS) {
+    for (const w of words) {
       const m = this.mandarin.getMastery(w.id);
       const card = document.createElement('button');
       card.type = 'button';
@@ -1369,7 +1460,7 @@ export class GameApp {
   }
 
   private initQuiz(): void {
-    this.quizQuestions = buildQuizQuestions(3);
+    this.quizQuestions = buildQuizQuestions(3, Math.random, getMandarinWordsForLevel(this.levelNumber));
     this.quizIdx = 0;
     this.quizPoints = 0;
     this.quizAnswered = false;
@@ -1461,14 +1552,15 @@ export class GameApp {
 
   private playAllMandarinScroll(): void {
     this.stopScrollPlayAll();
+    const words = getMandarinWordsForLevel(this.levelNumber);
     let idx = 0;
     const playStep = () => {
       document.querySelectorAll('#mandarin-scroll .vocab-card.speaking').forEach((el) => el.classList.remove('speaking'));
-      if (idx >= LEVEL1_MANDARIN_WORDS.length || (this.mode !== 'victory' && this.mode !== 'defeat')) {
+      if (idx >= words.length || (this.mode !== 'victory' && this.mode !== 'defeat')) {
         this.stopScrollPlayAll();
         return;
       }
-      const w = LEVEL1_MANDARIN_WORDS[idx];
+      const w = words[idx];
       idx += 1;
       const card = document.querySelector(`#mandarin-scroll .vocab-card[data-word-id="${w.id}"]`);
       card?.classList.add('speaking');
@@ -1500,8 +1592,9 @@ export class GameApp {
   }
 
   private updateHud(): void {
-    const phase = getPhaseAtTime(this.elapsed);
-    const remain = Math.max(0, LEVEL_1_EPISODE.totalDurationSec - this.elapsed);
+    const ep = this.getEpisode();
+    const phase = getPhaseAtTime(this.elapsed, ep);
+    const remain = Math.max(0, ep.totalDurationSec - this.elapsed);
     const mm = Math.floor(remain / 60);
     const ss = String(Math.floor(remain % 60)).padStart(2, '0');
 
@@ -1512,7 +1605,7 @@ export class GameApp {
       phaseEl.textContent = this.subs.hanzi ? `${phase.hanzi} • ${phase.title}` : phase.title;
     }
     const prog = document.getElementById('hud-progress-fill');
-    if (prog) prog.style.width = `${(this.elapsed / LEVEL_1_EPISODE.totalDurationSec) * 100}%`;
+    if (prog) prog.style.width = `${(this.elapsed / ep.totalDurationSec) * 100}%`;
 
     const hpFill = document.getElementById('hud-hp-fill');
     if (hpFill) hpFill.style.width = `${Math.max(0, this.hp)}%`;
@@ -1608,7 +1701,7 @@ export class GameApp {
       this.autosaveTimer = 0;
       this.saveCheckpoint();
     }
-    if (this.elapsed >= LEVEL_1_EPISODE.totalDurationSec) {
+    if (this.elapsed >= this.getEpisode().totalDurationSec) {
       this.finishLevel(true);
       return;
     }
@@ -1623,7 +1716,7 @@ export class GameApp {
     }
 
     // Warmup board respawn
-    const phase = getPhaseAtTime(this.elapsed);
+    const phase = getPhaseAtTime(this.elapsed, this.getEpisode());
     if (phase.kind === 'warmup' && !this.boardReady) {
       this.boardRespawnTimer -= dt;
       if (this.boardRespawnTimer <= 0) {
@@ -1632,8 +1725,9 @@ export class GameApp {
       }
     }
 
-    // Mandarin call-and-response bonus scheduler (Level 1 focuses on Broadsword + core moves!)
+    // Mandarin call-and-response bonus scheduler
     const triggers: ActionTrigger[] = ['punch', 'kick', 'squat', 'guard', 'weapon_broadsword'];
+    if (this.levelNumber === 2) triggers.push('weapon_fan', 'dodge');
     if (this.qi >= 100) triggers.push('qi_wave');
     const newCall = this.mandarin.update(this.elapsed, phase.index, triggers);
     if (newCall) {

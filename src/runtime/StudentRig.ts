@@ -203,6 +203,14 @@ export class StudentRig {
       sNorm * 1.15 * swingDir,
       sNorm * 0.72 * swingDir,
     );
+    if (this.currentWeaponMesh) {
+      if (this.currentWeaponId === 'fan') {
+        this.currentWeaponMesh.scale.setScalar(0.95 + sNorm * 0.28);
+        this.currentWeaponMesh.rotation.z = 0.15 + sNorm * 0.55 * swingDir;
+      } else if (this.currentWeaponId === 'broadsword') {
+        this.currentWeaponMesh.scale.setScalar(1.06);
+      }
+    }
 
     // Kicking boot sweep
     this.kickFoot.visible = kNorm > 0.04;

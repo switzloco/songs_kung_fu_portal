@@ -22,6 +22,24 @@
         <div class="section-label">Choose Your Kung Fu Student</div>
         <div id="student-cards" class="student-grid"></div>
 
+        <div class="section-label">Choose Your Level</div>
+        <div id="level-cards" class="level-grid">
+          <button type="button" class="level-card selected" data-level="1">
+            <span class="lvl-badge">LVL 1</span>
+            <div class="lvl-info">
+              <div class="lvl-title">Crack in Mirror Eight</div>
+              <div class="lvl-sub">八号镜裂痕 • 刀 Broadsword Only</div>
+            </div>
+          </button>
+          <button type="button" class="level-card" data-level="2">
+            <span class="lvl-badge new">NEW • LVL 2</span>
+            <div class="lvl-info">
+              <div class="lvl-title">Wind of the Mirror</div>
+              <div class="lvl-sub">镜风初起 • 扇 Kung Fu Fan Unlocked!</div>
+            </div>
+          </button>
+        </div>
+
         <div class="options-row">
           <label><input type="checkbox" id="tog-hanzi" checked /> Hanzi 汉字</label>
           <label><input type="checkbox" id="tog-pinyin" checked /> Pinyin pīnyīn</label>
@@ -169,6 +187,7 @@
         </div>
         <div id="mandarin-scroll" class="vocab-grid"></div>
         <div class="cta-row">
+          <button id="btn-debrief-next-level" class="btn resume hidden">▶ PLAY LEVEL 2 (UNLOCK 扇 FAN!)</button>
           <button id="btn-debrief-replay" class="btn primary">Play Again</button>
           <button id="btn-debrief-gallery" class="btn secondary">3D Asset Forge</button>
           <button id="btn-debrief-title" class="btn ghost">Title</button>
