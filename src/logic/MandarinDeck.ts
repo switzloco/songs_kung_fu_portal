@@ -28,10 +28,10 @@ export const LEVEL1_MANDARIN_WORDS: MandarinWord[] = [
   { id: 'quan', hanzi: '拳', pinyin: 'quán', en: 'Punch', tone: 2, voiceKey: 'quan', trigger: 'punch', cuePrompt: 'Left-Click or J — 出拳! Punch!' },
   { id: 'ti', hanzi: '踢', pinyin: 'tī', en: 'Kick', tone: 1, voiceKey: 'ti', trigger: 'kick', cuePrompt: 'Space or K — 踢! Snap Kick!' },
   { id: 'dang', hanzi: '挡', pinyin: 'dǎng', en: 'Block / Guard', tone: 3, voiceKey: 'dang', trigger: 'guard', cuePrompt: 'Hold W or Shift — 挡! Guard Up!' },
-  { id: 'gun', hanzi: '棍', pinyin: 'gùn', en: 'Bo Staff', tone: 4, voiceKey: 'gun', trigger: 'weapon_staff', cuePrompt: 'Key 2 — 棍 gùn! Sweep with Bo Staff!' },
-  { id: 'shan', hanzi: '扇', pinyin: 'shàn', en: 'Battle Fan', tone: 4, voiceKey: 'shan', trigger: 'weapon_fan', cuePrompt: 'Key 3 — 扇 shàn! Fire Fan Wind Wave!' },
-  { id: 'bishou', hanzi: '匕首', pinyin: 'bǐshǒu', en: 'Twin Daggers', tone: 3, voiceKey: 'bishou', trigger: 'weapon_daggers', cuePrompt: 'Key 4 — 匕首 bǐshǒu! Rapid Slash!' },
-  { id: 'dao', hanzi: '刀', pinyin: 'dāo', en: 'Broadsword', tone: 1, voiceKey: 'dao', trigger: 'weapon_broadsword', cuePrompt: 'Key 5 — 刀 dāo! Dragon Cleave!' },
+  { id: 'gun', hanzi: '棍', pinyin: 'gùn', en: 'Bo Staff', tone: 4, voiceKey: 'gun', trigger: 'weapon_staff', cuePrompt: 'Level 3 Unlock — 棍 gùn! Bo Staff!' },
+  { id: 'shan', hanzi: '扇', pinyin: 'shàn', en: 'Battle Fan', tone: 4, voiceKey: 'shan', trigger: 'weapon_fan', cuePrompt: 'Level 2 Unlock — 扇 shàn! Kung Fu Fan!' },
+  { id: 'bishou', hanzi: '匕首', pinyin: 'bǐshǒu', en: 'Twin Daggers', tone: 3, voiceKey: 'bishou', trigger: 'weapon_daggers', cuePrompt: 'Bonus Weapon — 匕首 bǐshǒu! Twin Daggers!' },
+  { id: 'dao', hanzi: '刀', pinyin: 'dāo', en: 'Broadsword', tone: 1, voiceKey: 'dao', trigger: 'weapon_broadsword', cuePrompt: 'Click / J — 刀 dāo! Broadsword Slash!' },
   { id: 'jiayou', hanzi: '加油', pinyin: 'jiāyóu', en: 'Go! Full Power!', tone: 1, voiceKey: 'jiayou', trigger: 'qi_wave', cuePrompt: 'Press Q or E — 加油! Dragon Qi Wave!' },
   { id: 'xiexie', hanzi: '谢谢', pinyin: 'xièxie', en: 'Thank You!', tone: 4, voiceKey: 'xiexie', cuePrompt: '谢谢师父! Salute Master Song!' },
 ];
@@ -131,4 +131,30 @@ export function getToneColor(tone: MandarinWord['tone']): string {
     case 4: return '#ff595e'; // Falling — crimson red
     default: return '#cbd5e1';
   }
+}
+
+export interface QuizQuestion {
+  target: MandarinWord;
+  choices: MandarinWord[];
+}
+
+function shuffleInPlace<T>(arr: T[], rng: () => number): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export function buildQuizQuestions(count = 3, rng: () => number = Math.random): QuizQuestion[] {
+  const pool = shuffleInPlace([...LEVEL1_MANDARIN_WORDS], rng);
+  const targets = pool.slice(0, Math.min(count, pool.length));
+  return targets.map((target) => {
+    const distractors = shuffleInPlace(
+      LEVEL1_MANDARIN_WORDS.filter((w) => w.id !== target.id),
+      rng,
+    ).slice(0, 3);
+    const choices = shuffleInPlace([target, ...distractors], rng);
+    return { target, choices };
+  });
 }

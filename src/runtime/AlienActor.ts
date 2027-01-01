@@ -13,6 +13,7 @@ export interface ActiveEnemy {
   baseSpeed: number;
   phase: number;
   knockbackVel: THREE.Vector3;
+  hitFlashTimer: number;
 }
 
 export interface Projectile {
@@ -264,5 +265,42 @@ export function spawnEnemy(id: number, kind: EnemyKind, lane: LaneIndex): Active
     baseSpeed: kind === 'boss' ? 1.45 : kind === 'imp' ? 3.40 : kind === 'bruiser' ? 2.15 : 2.85,
     phase: Math.random() * Math.PI * 2,
     knockbackVel: new THREE.Vector3(),
+    hitFlashTimer: 0,
   };
+}
+
+export function triggerEnemyHitFlash(enemy: ActiveEnemy, duration = 0.11): void {
+  enemy.hitFlashTimer = Math.max(enemy.hitFlashTimer, duration);
+  enemy.body.scale.set(1.12, 0.90, 1.12);
+  enemy.body.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    const mat = mesh.material;
+    if (mat instanceof THREE.MeshStandardMaterial) {
+      if (mat.userData.baseEmissive === undefined) {
+        mat.userData.baseEmissive = mat.emissive.getHex();
+        mat.userData.baseEmissiveIntensity = mat.emissiveIntensity;
+      }
+      mat.emissive.setHex(0xfff4d2);
+      mat.emissiveIntensity = 1.25;
+    }
+  });
+}
+
+export function updateEnemyHitFlash(enemy: ActiveEnemy, dt: number): void {
+  enemy.body.scale.x = THREE.MathUtils.damp(enemy.body.scale.x, 1, 18, dt);
+  enemy.body.scale.y = THREE.MathUtils.damp(enemy.body.scale.y, 1, 18, dt);
+  enemy.body.scale.z = THREE.MathUtils.damp(enemy.body.scale.z, 1, 18, dt);
+  if (enemy.hitFlashTimer <= 0) return;
+  enemy.hitFlashTimer -= dt;
+  if (enemy.hitFlashTimer <= 0) {
+    enemy.hitFlashTimer = 0;
+    enemy.body.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      const mat = mesh.material;
+      if (mat instanceof THREE.MeshStandardMaterial && mat.userData.baseEmissive !== undefined) {
+        mat.emissive.setHex(mat.userData.baseEmissive as number);
+        mat.emissiveIntensity = mat.userData.baseEmissiveIntensity as number;
+      }
+    });
+  }
 }

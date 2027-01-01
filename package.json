@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "test": "bun test"
+    "test": "bun test",
+    "sync:drive": "python3 tools/sync_drive_assets.py"
   },
   "dependencies": {
     "three": "^0.180.0"

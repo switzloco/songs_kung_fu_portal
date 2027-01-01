@@ -8,7 +8,8 @@ import {
   type CombatEnemyState,
 } from '../src/logic/CombatRules';
 import { getNextPhaseStartTime, getPhaseAtTime, LEVEL_1_EPISODE } from '../src/logic/EpisodeCatalog';
-import { LEVEL1_MANDARIN_WORDS, MandarinPromptScheduler } from '../src/logic/MandarinDeck';
+import { buildQuizQuestions, LEVEL1_MANDARIN_WORDS, MandarinPromptScheduler } from '../src/logic/MandarinDeck';
+import { MotionClassifier } from '../src/logic/MotionClassifier';
 import { SessionStats } from '../src/logic/SessionStats';
 import { STUDENT_LIST, STUDENT_PROFILES } from '../src/logic/StudentProfiles';
 import { getUnlockedWeaponsForLevel, WEAPON_CATALOG, WEAPON_ORDER } from '../src/logic/WeaponCatalog';
@@ -138,5 +139,115 @@ describe('CombatRules & Weapons', () => {
     expect(stats.getEstimatedCalories()).toBeGreaterThan(10);
     expect(computeRank(9000, 15, 100)).toBe('S');
     expect(computeRank(500, 1, 40)).toBe('C');
+  });
+});
+
+function makeLumaFrame(W: number, H: number, rects: Array<{ x0: number; y0: number; x1: number; y1: number; val: number }>, bg = 24): Uint8Array {
+  const buf = new Uint8Array(W * H);
+  buf.fill(bg);
+  for (const r of rects) {
+    const ix0 = Math.max(0, Math.floor(r.x0 * W));
+    const ix1 = Math.min(W, Math.ceil(r.x1 * W));
+    const iy0 = Math.max(0, Math.floor(r.y0 * H));
+    const iy1 = Math.min(H, Math.ceil(r.y1 * H));
+    for (let y = iy0; y < iy1; y++) {
+      for (let x = ix0; x < ix1; x++) {
+        buf[y * W + x] = r.val;
+      }
+    }
+  }
+  return buf;
+}
+
+describe('MotionClassifier (Webcam Motion Mode)', () => {
+  const W = 96;
+  const H = 72;
+
+  test('detects left, center, and right lane shifts', () => {
+    const mc = new MotionClassifier(W, H, 'medium');
+    mc.processFrame(makeLumaFrame(W, H, []), 0);
+
+    let lane = 0;
+    for (let i = 1; i <= 5; i++) {
+      lane = mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.08, y0: 0.2, x1: 0.28, y1: 0.85, val: 210 }]), i * 0.1).lane;
+    }
+    expect(lane).toBe(-1);
+
+    for (let i = 6; i <= 12; i++) {
+      lane = mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.72, y0: 0.2, x1: 0.92, y1: 0.85, val: 210 }]), i * 0.1).lane;
+    }
+    expect(lane).toBe(1);
+
+    for (let i = 13; i <= 20; i++) {
+      lane = mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.42, y0: 0.2, x1: 0.58, y1: 0.85, val: 210 }]), i * 0.1).lane;
+    }
+    expect(lane).toBe(0);
+  });
+
+  test('detects single slash, two-hand wind wave, and snap kick', () => {
+    const mc = new MotionClassifier(W, H, 'medium');
+    mc.processFrame(makeLumaFrame(W, H, []), 0);
+
+    const slashRes = mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.66, y0: 0.16, x1: 0.96, y1: 0.62, val: 230 }]), 0.5);
+    expect(slashRes.events.some((e) => e.type === 'slash' && e.side === 1)).toBe(true);
+
+    // Clear previous motion frame before simultaneous two-hand wave
+    mc.processFrame(makeLumaFrame(W, H, []), 0.9);
+    const heavyRes = mc.processFrame(
+      makeLumaFrame(W, H, [
+        { x0: 0.04, y0: 0.16, x1: 0.34, y1: 0.62, val: 230 },
+        { x0: 0.66, y0: 0.16, x1: 0.96, y1: 0.62, val: 230 },
+      ]),
+      1.3,
+    );
+    expect(heavyRes.events.some((e) => e.type === 'heavy_slash')).toBe(true);
+
+    const kickRes = mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.22, y0: 0.72, x1: 0.78, y1: 0.98, val: 235 }]), 2.0);
+    expect(kickRes.events.some((e) => e.type === 'kick')).toBe(true);
+  });
+
+  test('detects mabu squat posture drop + recovery and overhead qi wave', () => {
+    const mc = new MotionClassifier(W, H, 'medium');
+    mc.processFrame(makeLumaFrame(W, H, []), 0);
+    // Anchor standing baseline around headY ~ 0.15
+    for (let i = 1; i <= 4; i++) {
+      mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.38, y0: 0.15, x1: 0.62, y1: 0.90, val: 200 }]), i * 0.1);
+    }
+    // Squat drops head down past threshold
+    let sqPosture = 'standing';
+    for (let i = 5; i <= 9; i++) {
+      sqPosture = mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.38, y0: 0.44, x1: 0.62, y1: 0.95, val: 200 }]), i * 0.1).posture;
+    }
+    expect(sqPosture).toBe('squat_mabu');
+
+    // Rise back up to standing
+    for (let i = 10; i <= 14; i++) {
+      sqPosture = mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.38, y0: 0.15, x1: 0.62, y1: 0.90, val: 200 }]), i * 0.1).posture;
+    }
+    expect(sqPosture).toBe('standing');
+
+    // Overhead Qi Wave when qiReady=true
+    const qiRes = mc.processFrame(makeLumaFrame(W, H, [{ x0: 0.25, y0: 0.02, x1: 0.75, y1: 0.22, val: 240 }]), 2.5, true);
+    expect(qiRes.events.some((e) => e.type === 'qi_wave')).toBe(true);
+  });
+});
+
+describe('Mandarin Lightning Quiz', () => {
+  test('returns 3 unique targets each with 4 unique choices containing target', () => {
+    let seed = 42;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    const qs = buildQuizQuestions(3, rng);
+    expect(qs.length).toBe(3);
+    const targetIds = new Set(qs.map((q) => q.target.id));
+    expect(targetIds.size).toBe(3);
+    for (const q of qs) {
+      expect(q.choices.length).toBe(4);
+      const cIds = new Set(q.choices.map((c) => c.id));
+      expect(cIds.size).toBe(4);
+      expect(cIds.has(q.target.id)).toBe(true);
+    }
   });
 });

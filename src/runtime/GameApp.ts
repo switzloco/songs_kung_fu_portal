@@ -16,11 +16,14 @@ import {
   LEVEL_1_EPISODE,
 } from '../logic/EpisodeCatalog';
 import {
+  buildQuizQuestions,
   getToneColor,
   LEVEL1_MANDARIN_WORDS,
   MandarinPromptScheduler,
   type ActionTrigger,
+  type QuizQuestion,
 } from '../logic/MandarinDeck';
+import type { MotionSensitivity } from '../logic/MotionClassifier';
 import { SessionStats } from '../logic/SessionStats';
 import { STUDENT_LIST, STUDENT_PROFILES, type StudentId } from '../logic/StudentProfiles';
 import {
@@ -29,7 +32,15 @@ import {
   WEAPON_ORDER,
   type WeaponId,
 } from '../logic/WeaponCatalog';
-import { createPickupMesh, spawnEnemy, type ActiveEnemy, type PickupItem, type Projectile } from './AlienActor';
+import {
+  createPickupMesh,
+  spawnEnemy,
+  triggerEnemyHitFlash,
+  updateEnemyHitFlash,
+  type ActiveEnemy,
+  type PickupItem,
+  type Projectile,
+} from './AlienActor';
 import { AssetGalleryModal } from './AssetGalleryModal';
 import { AudioDirector } from './AudioDirector';
 import { FxKit } from './FxKit';
@@ -37,6 +48,7 @@ import { MasterSongActor } from './MasterSongActor';
 import { ModelLibrary } from './ModelLibrary';
 import { StudioWorld } from './StudioWorld';
 import { StudentRig } from './StudentRig';
+import { WebcamMotionController } from './WebcamMotionController';
 import { WebXRController } from './WebXRController';
 
 export type GameMode = 'title' | 'playing' | 'paused' | 'victory' | 'defeat';
@@ -58,7 +70,16 @@ export class GameApp {
   private studentRig: StudentRig;
   private fx = new FxKit();
   private xr: WebXRController;
+  private webcam: WebcamMotionController;
   private gallery: AssetGalleryModal;
+  private lastComboMilestone = 0;
+  private hurtFlashTimer = 0;
+  private quizQuestions: QuizQuestion[] = [];
+  private quizIdx = 0;
+  private quizPoints = 0;
+  private quizAnswered = false;
+  private quizShowHint = false;
+  private scrollPlayTimer: number | null = null;
 
   private mode: GameMode = 'title';
   private studentId: StudentId = 'hugo';
@@ -177,6 +198,25 @@ export class GameApp {
 
     this.gallery = new AssetGalleryModal(this.audio, this.models);
 
+    this.webcam = new WebcamMotionController({
+      onLane: (lane) => {
+        if (this.mode === 'playing') this.setLaneDirect(lane);
+      },
+      onPosture: (posture) => {
+        if (this.mode === 'playing') this.setPosture(posture);
+      },
+      onSlash: (heavy, side) => {
+        if (this.mode === 'playing') this.performStrike(heavy, side);
+      },
+      onKick: () => {
+        if (this.mode === 'playing') this.performKick();
+      },
+      onQiWave: () => {
+        if (this.mode === 'playing') this.unleashQiWave();
+      },
+      isQiReady: () => this.qi >= 100,
+    });
+
     this.studio.setActivePlayer(this.studentId);
     this.studentRig.setStudent(this.studentId);
 
@@ -224,9 +264,55 @@ export class GameApp {
         boardsBroken: this.stats.boardsBroken,
         aliensDefeated: this.stats.aliensDefeated,
         squats: this.stats.squats,
+        weaponSlashes: this.stats.weaponSlashes,
+        webcamActive: this.webcam.isActive(),
+        quizPoints: this.quizPoints,
       }),
       skipPhase: () => this.skipPhase(),
       grantFullQi: () => { this.qi = 100; this.updateHud(); },
+      startWebcamDemo: () => {
+        this.webcam.startSyntheticDemo();
+        this.syncWebcamButtons();
+      },
+      injectWebcamMotion: (kind: 'left' | 'right' | 'slash_right' | 'heavy_slash' | 'kick' | 'squat') => {
+        const W = 96;
+        const H = 72;
+        const make = (rects: Array<{ x0: number; y0: number; x1: number; y1: number; val: number }>) => {
+          const buf = new Uint8Array(W * H);
+          buf.fill(26);
+          for (const r of rects) {
+            const x0 = Math.max(0, Math.floor(r.x0 * W));
+            const x1 = Math.min(W, Math.ceil(r.x1 * W));
+            const y0 = Math.max(0, Math.floor(r.y0 * H));
+            const y1 = Math.min(H, Math.ceil(r.y1 * H));
+            for (let y = y0; y < y1; y++) {
+              for (let x = x0; x < x1; x++) buf[y * W + x] = r.val;
+            }
+          }
+          return buf;
+        };
+        const t = this.totalTime + 1.0;
+        if (kind === 'left') {
+          for (let i = 0; i < 6; i++) this.webcam.injectSyntheticFrame(make([{ x0: 0.08, y0: 0.2, x1: 0.28, y1: 0.85, val: 215 }]), t + i * 0.05);
+        } else if (kind === 'right') {
+          for (let i = 0; i < 6; i++) this.webcam.injectSyntheticFrame(make([{ x0: 0.72, y0: 0.2, x1: 0.92, y1: 0.85, val: 215 }]), t + i * 0.05);
+        } else if (kind === 'slash_right') {
+          this.webcam.injectSyntheticFrame(make([{ x0: 0.66, y0: 0.16, x1: 0.96, y1: 0.62, val: 235 }]), t + 0.5);
+        } else if (kind === 'heavy_slash') {
+          this.webcam.injectSyntheticFrame(make([
+            { x0: 0.04, y0: 0.16, x1: 0.34, y1: 0.62, val: 235 },
+            { x0: 0.66, y0: 0.16, x1: 0.96, y1: 0.62, val: 235 },
+          ]), t + 0.9);
+        } else if (kind === 'kick') {
+          this.webcam.injectSyntheticFrame(make([{ x0: 0.22, y0: 0.72, x1: 0.78, y1: 0.98, val: 235 }]), t + 1.4);
+        } else if (kind === 'squat') {
+          this.webcam.calibrate();
+          this.webcam.injectSyntheticFrame(make([]), t);
+          for (let i = 1; i <= 4; i++) this.webcam.injectSyntheticFrame(make([{ x0: 0.38, y0: 0.14, x1: 0.62, y1: 0.90, val: 210 }]), t + i * 0.05);
+          for (let i = 5; i <= 9; i++) this.webcam.injectSyntheticFrame(make([{ x0: 0.38, y0: 0.44, x1: 0.62, y1: 0.95, val: 210 }]), t + i * 0.05);
+        }
+        this.totalTime = t + 2.0;
+      },
       spawnTestEnemy: (kind: EnemyKind, lane: LaneIndex = 0, z = 0.2) => {
         const e = spawnEnemy(this.nextEntityId++, kind, lane);
         e.state.z = z;
@@ -257,6 +343,48 @@ export class GameApp {
       const msg = await this.xr.toggleSession();
       this.toast(msg);
     });
+    document.getElementById('btn-webcam-title')?.addEventListener('click', () => {
+      this.audio.unlock();
+      void this.toggleWebcamMotion();
+    });
+    document.getElementById('btn-webcam')?.addEventListener('click', () => {
+      this.audio.unlock();
+      void this.toggleWebcamMotion();
+    });
+    document.getElementById('btn-webcam-cal')?.addEventListener('click', () => {
+      this.webcam.calibrate();
+      this.toast('🎯 Webcam standing height calibrated!');
+    });
+    document.getElementById('btn-webcam-close')?.addEventListener('click', () => {
+      this.webcam.stop();
+      this.syncWebcamButtons();
+    });
+    const sensEl = document.getElementById('webcam-sens') as HTMLSelectElement | null;
+    sensEl?.addEventListener('change', () => {
+      this.webcam.setSensitivity(sensEl.value as MotionSensitivity);
+      this.toast(`Motion sensitivity: ${sensEl.value.toUpperCase()}`);
+    });
+    document.getElementById('btn-quiz-play')?.addEventListener('click', () => {
+      const q = this.quizQuestions[this.quizIdx];
+      if (q) this.audio.playVoice(q.target.voiceKey);
+    });
+    document.getElementById('btn-quiz-hint')?.addEventListener('click', () => {
+      this.quizShowHint = !this.quizShowHint;
+      this.renderQuizQuestion();
+    });
+    document.getElementById('btn-quiz-next')?.addEventListener('click', () => {
+      if (this.quizIdx + 1 >= this.quizQuestions.length) {
+        this.initQuiz();
+      } else {
+        this.quizIdx += 1;
+        this.quizAnswered = false;
+        this.quizShowHint = false;
+        this.renderQuizQuestion();
+        const nextQ = this.quizQuestions[this.quizIdx];
+        if (nextQ) this.audio.playVoice(nextQ.target.voiceKey);
+      }
+    });
+    document.getElementById('btn-scroll-play-all')?.addEventListener('click', () => this.playAllMandarinScroll());
     document.getElementById('btn-mute')?.addEventListener('click', (e) => {
       const next = !this.audio.isMuted();
       this.audio.setMuted(next);
@@ -369,6 +497,17 @@ export class GameApp {
         return;
       }
 
+      if (code === 'KeyM') {
+        this.audio.unlock();
+        void this.toggleWebcamMotion();
+        return;
+      }
+      if (code === 'KeyC' && this.webcam.isActive()) {
+        this.webcam.calibrate();
+        this.toast('🎯 Webcam standing height calibrated!');
+        return;
+      }
+
       if (this.mode !== 'playing') return;
 
       if (code === 'KeyA' || code === 'ArrowLeft') this.stepLane(-1);
@@ -466,6 +605,9 @@ export class GameApp {
     this.boardRespawnTimer = 0;
     this.spawnCooldown = 0.65;
     this.bossStrafeTimer = 3.2;
+    this.lastComboMilestone = 0;
+    this.hurtFlashTimer = 0;
+    this.stopScrollPlayAll();
     this.stats.reset();
     this.mandarin.reset();
 
@@ -479,6 +621,7 @@ export class GameApp {
     document.getElementById('screen-pause')?.classList.add('hidden');
     document.getElementById('screen-debrief')?.classList.add('hidden');
     document.getElementById('hud')?.classList.remove('hidden');
+    this.webcam.setPreviewVisible(this.webcam.isActive());
 
     this.audio.unlock();
     this.audio.startMusic();
@@ -489,6 +632,7 @@ export class GameApp {
 
   private showTitle(): void {
     this.mode = 'title';
+    this.stopScrollPlayAll();
     this.clearEntities();
     this.studio.setPortalOpen(false);
     this.masterSong.setHoldingBoard(false);
@@ -498,6 +642,7 @@ export class GameApp {
     document.getElementById('screen-pause')?.classList.add('hidden');
     document.getElementById('screen-debrief')?.classList.add('hidden');
     document.getElementById('screen-title')?.classList.remove('hidden');
+    this.webcam.setPreviewVisible(this.webcam.isActive());
   }
 
   private togglePause(): void {
@@ -643,14 +788,49 @@ export class GameApp {
     this.equipWeapon(this.unlockedWeapons[next]);
   }
 
-  private stepLane(delta: -1 | 1): void {
-    const next = clampLane(this.lane + delta);
-    if (next !== this.lane) {
-      this.lane = next;
-      this.targetX = laneToX(next);
+  private async toggleWebcamMotion(): Promise<void> {
+    if (this.webcam.isActive()) {
+      this.webcam.stop();
+      this.syncWebcamButtons();
+      this.toast('Webcam Motion Mode turned off.');
+      return;
+    }
+    const res = await this.webcam.start();
+    this.syncWebcamButtons();
+    this.toast(res.message);
+  }
+
+  private syncWebcamButtons(): void {
+    const on = this.webcam.isActive();
+    const titleBtn = document.getElementById('btn-webcam-title');
+    if (titleBtn) {
+      titleBtn.textContent = on ? '📷 WEBCAM MOTION: ON' : '📷 WEBCAM MOTION: OFF';
+      titleBtn.classList.toggle('active', on);
+    }
+    const hudBtn = document.getElementById('btn-webcam');
+    if (hudBtn) {
+      hudBtn.textContent = on ? '📷 Motion ON' : '📷 Motion';
+      hudBtn.classList.toggle('active', on);
+    }
+  }
+
+  private setLaneDirect(next: LaneIndex): void {
+    const clamped = clampLane(next);
+    if (clamped !== this.lane) {
+      this.lane = clamped;
+      this.targetX = laneToX(clamped);
       this.stats.dodges += 1;
       this.checkMandarinTrigger('dodge');
     }
+  }
+
+  private triggerHurtFlash(): void {
+    this.hurtFlashTimer = 0.28;
+    document.getElementById('damage-vignette')?.classList.add('flash');
+  }
+
+  private stepLane(delta: -1 | 1): void {
+    this.setLaneDirect(clampLane(this.lane + delta));
   }
 
   private setPosture(next: Posture): void {
@@ -660,6 +840,7 @@ export class GameApp {
       this.stats.squats += 1;
       this.mandarin.markPracticed('mabu');
       this.audio.playVoice('mabu', false);
+      this.fx.spawnCalloutSprite(new THREE.Vector3(laneToX(this.lane), 1.55, 0.8), '马步!', 'mǎbù • +Qi', '#22c55e');
       this.spawnBannerPop('马步!', 'mǎbù • +Qi Charge');
       this.checkMandarinTrigger('squat');
     } else if (next === 'guard') {
@@ -696,7 +877,7 @@ export class GameApp {
     );
     if (this.activeWeapon === 'staff') this.audio.sfxStaff();
     else if (this.activeWeapon === 'fan') this.audio.sfxFan();
-    else this.audio.sfxBroadsword();
+    else this.audio.sfxBroadsword(this.stats.combo);
     this.mandarin.markPracticed('dao');
     this.checkMandarinTrigger('weapon_broadsword');
     this.checkMandarinTrigger('punch');
@@ -721,6 +902,7 @@ export class GameApp {
           this.qi = Math.min(100, this.qi + 15);
           this.audio.sfxReflect();
           this.fx.spawnBurst(proj.mesh.position, 0x38e8ff, 10, 4.5);
+          this.fx.spawnCalloutSprite(proj.mesh.position, '反击!', 'REFLECT', '#38e8ff');
           this.spawnBannerPop('REFLECT!', '反击! +150');
         }
       }
@@ -822,20 +1004,35 @@ export class GameApp {
     const pos = enemy.group.position.clone().add(new THREE.Vector3(0, 1.1, 0));
     this.qi = Math.min(100, this.qi + res.qiGain);
     this.stats.addHit(res.killed ? 180 : res.shieldBroken ? 140 : 60);
+    triggerEnemyHitFlash(enemy);
+
+    if (this.stats.combo > 0 && this.stats.combo % 5 === 0 && this.stats.combo > this.lastComboMilestone) {
+      this.lastComboMilestone = this.stats.combo;
+      this.audio.sfxComboMilestone(this.stats.combo);
+      this.spawnBannerPop(`${this.stats.combo}× COMBO!`, '太棒了! tài bàng le!');
+    }
 
     if (res.shieldBroken) {
       this.audio.sfxShieldBreak();
       this.fx.spawnBurst(pos, 0xf59e0b, 18, 5.8);
+      this.fx.spawnCalloutSprite(pos, '破盾!', 'BREAK!', '#fbbf24');
       this.fx.addHitStop(0.055);
       this.fx.addShake(0.30);
       this.spawnBannerPop('SHIELD CRACKED!', '破盾! +140');
     } else if (res.critical) {
       this.fx.spawnBurst(pos, 0x38e8ff, 12, 5.0);
+      this.fx.spawnCalloutSprite(pos, '暴击!', `-${res.damage}`, '#38e8ff');
       this.fx.addHitStop(0.035);
       this.fx.addShake(0.18);
       this.spawnBannerPop(`CRIT ${res.damage}!`, '暴击!');
     } else {
       this.fx.spawnBurst(pos, isKick ? 0xfacc15 : 0x7dd3fc, 8, 3.8);
+      this.fx.spawnCalloutSprite(
+        pos,
+        isKick ? '踢!' : '砍!',
+        `-${res.damage}`,
+        isKick ? '#facc15' : '#fde68a',
+      );
       this.fx.addShake(isKick ? 0.2 : 0.1);
     }
 
@@ -845,6 +1042,7 @@ export class GameApp {
     if (res.killed) {
       this.stats.aliensDefeated += 1;
       this.fx.spawnBurst(pos, enemy.state.kind === 'boss' ? 0xfacc15 : 0x22d3ee, 24, 6.5);
+      this.fx.spawnCalloutSprite(pos, '太棒了!', '+180', '#52d17c');
       this.fx.spawnRing(new THREE.Vector3(enemy.group.position.x, 0.05, enemy.group.position.z), 0x22d3ee, 3.5);
       this.scene.remove(enemy.group);
 
@@ -924,6 +1122,7 @@ export class GameApp {
   private finishLevel(won: boolean): void {
     this.mode = won ? 'victory' : 'defeat';
     this.audio.stopMusic();
+    this.webcam.setPreviewVisible(false);
     document.getElementById('hud')?.classList.add('hidden');
     const debrief = document.getElementById('screen-debrief')!;
     debrief.classList.remove('hidden');
@@ -947,6 +1146,7 @@ export class GameApp {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'vocab-card';
+      card.dataset.wordId = w.id;
       card.style.setProperty('--tone', getToneColor(w.tone));
       card.innerHTML = `
         <div class="vc-zh">${w.hanzi}</div>
@@ -957,6 +1157,117 @@ export class GameApp {
       card.addEventListener('click', () => this.audio.playVoice(w.voiceKey));
       scroll.appendChild(card);
     }
+    this.initQuiz();
+  }
+
+  private initQuiz(): void {
+    this.quizQuestions = buildQuizQuestions(3);
+    this.quizIdx = 0;
+    this.quizPoints = 0;
+    this.quizAnswered = false;
+    this.quizShowHint = false;
+    this.renderQuizQuestion();
+    const first = this.quizQuestions[0];
+    if (first && !this.audio.isMuted()) {
+      window.setTimeout(() => {
+        if (this.mode === 'victory' || this.mode === 'defeat') {
+          this.audio.playVoice(first.target.voiceKey);
+        }
+      }, 350);
+    }
+  }
+
+  private renderQuizQuestion(): void {
+    const q = this.quizQuestions[this.quizIdx];
+    const progressEl = document.getElementById('quiz-progress');
+    const scoreEl = document.getElementById('quiz-score');
+    const promptEl = document.getElementById('quiz-prompt');
+    const choicesEl = document.getElementById('quiz-choices');
+    const feedbackEl = document.getElementById('quiz-feedback');
+    const nextBtn = document.getElementById('btn-quiz-next');
+    if (!q || !choicesEl) return;
+
+    if (progressEl) progressEl.textContent = `${this.quizIdx + 1} / ${this.quizQuestions.length}`;
+    if (scoreEl) scoreEl.textContent = `+${this.quizPoints} pts`;
+    if (promptEl) {
+      promptEl.textContent = this.quizShowHint
+        ? `Hint: "${q.target.pinyin}" — which Kung Fu word matches?`
+        : 'Listen carefully — which Kung Fu word did Master Song say?';
+    }
+    if (feedbackEl) feedbackEl.textContent = '';
+    if (nextBtn) {
+      nextBtn.classList.add('hidden');
+      nextBtn.textContent = this.quizIdx + 1 >= this.quizQuestions.length ? 'Replay Quiz ↻' : 'Next Word →';
+    }
+
+    choicesEl.innerHTML = '';
+    for (const c of q.choices) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quiz-choice';
+      btn.dataset.choiceId = c.id;
+      btn.innerHTML = `${c.en} <span style="color:#fde047;margin-left:6px">${c.hanzi}</span>`;
+      btn.addEventListener('click', () => this.answerQuiz(c.id, btn));
+      choicesEl.appendChild(btn);
+    }
+  }
+
+  private answerQuiz(choiceId: string, clickedBtn: HTMLButtonElement): void {
+    if (this.quizAnswered) return;
+    const q = this.quizQuestions[this.quizIdx];
+    if (!q) return;
+    this.quizAnswered = true;
+
+    const correct = choiceId === q.target.id;
+    const feedbackEl = document.getElementById('quiz-feedback');
+    const scoreEl = document.getElementById('quiz-score');
+    const nextBtn = document.getElementById('btn-quiz-next');
+
+    document.querySelectorAll('#quiz-choices .quiz-choice').forEach((el) => {
+      const b = el as HTMLButtonElement;
+      b.disabled = true;
+      if (b.dataset.choiceId === q.target.id) b.classList.add('correct');
+    });
+
+    if (correct) {
+      this.quizPoints += 100;
+      this.stats.addHit(100);
+      this.audio.sfxQuizCorrect();
+      if (feedbackEl) feedbackEl.textContent = `✅ 太棒了! ${q.target.hanzi} (${q.target.pinyin}) = ${q.target.en} (+100)`;
+    } else {
+      clickedBtn.classList.add('wrong');
+      this.audio.sfxQuizWrong();
+      if (feedbackEl) feedbackEl.textContent = `Nice try! That was ${q.target.hanzi} (${q.target.pinyin}) = ${q.target.en}`;
+    }
+    if (scoreEl) scoreEl.textContent = `+${this.quizPoints} pts`;
+    if (nextBtn) nextBtn.classList.remove('hidden');
+  }
+
+  private stopScrollPlayAll(): void {
+    if (this.scrollPlayTimer !== null) {
+      window.clearInterval(this.scrollPlayTimer);
+      this.scrollPlayTimer = null;
+    }
+    document.querySelectorAll('#mandarin-scroll .vocab-card.speaking').forEach((el) => el.classList.remove('speaking'));
+  }
+
+  private playAllMandarinScroll(): void {
+    this.stopScrollPlayAll();
+    let idx = 0;
+    const playStep = () => {
+      document.querySelectorAll('#mandarin-scroll .vocab-card.speaking').forEach((el) => el.classList.remove('speaking'));
+      if (idx >= LEVEL1_MANDARIN_WORDS.length || (this.mode !== 'victory' && this.mode !== 'defeat')) {
+        this.stopScrollPlayAll();
+        return;
+      }
+      const w = LEVEL1_MANDARIN_WORDS[idx];
+      idx += 1;
+      const card = document.querySelector(`#mandarin-scroll .vocab-card[data-word-id="${w.id}"]`);
+      card?.classList.add('speaking');
+      this.audio.playVoice(w.voiceKey);
+    };
+    playStep();
+    this.scrollPlayTimer = window.setInterval(playStep, 1450);
   }
 
   private toastTimer = 0;
@@ -1002,6 +1313,7 @@ export class GameApp {
       qiFill.style.width = `${Math.min(100, this.qi)}%`;
       qiFill.classList.toggle('ready', this.qi >= 100);
     }
+    document.getElementById('qi-vignette')?.classList.toggle('show', this.qi >= 100);
 
     const scoreEl = document.getElementById('hud-score');
     if (scoreEl) scoreEl.textContent = this.stats.score.toLocaleString();
@@ -1053,6 +1365,13 @@ export class GameApp {
     if (this.bannerPopTimer > 0) {
       this.bannerPopTimer -= dt;
       if (this.bannerPopTimer <= 0) document.getElementById('impact-pop')?.classList.remove('pop');
+    }
+    if (this.hurtFlashTimer > 0) {
+      this.hurtFlashTimer -= dt;
+      if (this.hurtFlashTimer <= 0) document.getElementById('damage-vignette')?.classList.remove('flash');
+    }
+    if (this.webcam.isActive()) {
+      this.webcam.update(this.totalTime, this.mode === 'playing');
     }
 
     this.studio.update(dt, this.totalTime);
@@ -1151,6 +1470,7 @@ export class GameApp {
       e.group.position.y = bob;
       e.group.position.z = e.state.z;
       e.body.rotation.z = e.state.staggerSec > 0 ? Math.sin(this.totalTime * 22) * 0.25 : 0;
+      updateEnemyHitFlash(e, dt);
 
       if (e.shieldMesh) {
         e.shieldMesh.visible = e.state.shieldHp > 0;
@@ -1217,7 +1537,9 @@ export class GameApp {
                 this.hp = Math.max(0, this.hp - res.damage);
                 this.stats.damageTaken += res.damage;
                 this.stats.breakCombo();
+                this.lastComboMilestone = 0;
                 this.audio.sfxHurt();
+                this.triggerHurtFlash();
                 this.fx.addShake(0.32);
                 if (this.hp <= 0) {
                   this.finishLevel(false);
@@ -1268,7 +1590,9 @@ export class GameApp {
           this.hp = Math.max(0, this.hp - res.damage);
           this.stats.damageTaken += res.damage;
           this.stats.breakCombo();
+          this.lastComboMilestone = 0;
           this.audio.sfxHurt();
+          this.triggerHurtFlash();
           this.fx.addShake(0.25);
         } else {
           this.qi = Math.min(100, this.qi + res.qiGain);

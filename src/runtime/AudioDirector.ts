@@ -232,11 +232,32 @@ export class AudioDirector {
     this.noiseBurst(0.08, 3600, 0.18);
   }
 
-  public sfxBroadsword(): void {
+  public sfxBroadsword(combo = 0): void {
     this.unlock();
-    this.noiseBurst(0.26, 1500, 0.28);
-    this.tone(540, 140, 0.26, 'sawtooth', 0.16);
-    this.tone(1120, 880, 0.30, 'sine', 0.09);
+    const boost = Math.min(480, combo * 22);
+    this.noiseBurst(0.26, 1500 + boost * 0.6, 0.28);
+    this.tone(540 + boost * 0.25, 140, 0.26, 'sawtooth', 0.16);
+    this.tone(1120 + boost, 880 + boost * 0.5, 0.30, 'sine', 0.10);
+  }
+
+  public sfxComboMilestone(_combo: number): void {
+    this.unlock();
+    const notes = [587.33, 698.46, 880.0, 1174.66]; // D5 -> F5 -> A5 -> D6
+    notes.forEach((f, i) => {
+      window.setTimeout(() => this.tone(f, f * 1.01, 0.22, 'triangle', 0.16), i * 65);
+    });
+  }
+
+  public sfxQuizCorrect(): void {
+    this.unlock();
+    this.tone(523.25, 523.25, 0.14, 'triangle', 0.16);
+    window.setTimeout(() => this.tone(659.25, 659.25, 0.14, 'triangle', 0.16), 80);
+    window.setTimeout(() => this.tone(1046.5, 1046.5, 0.28, 'sine', 0.18), 160);
+  }
+
+  public sfxQuizWrong(): void {
+    this.unlock();
+    this.tone(240, 180, 0.18, 'triangle', 0.12);
   }
 
   public sfxWoodBreak(): void {

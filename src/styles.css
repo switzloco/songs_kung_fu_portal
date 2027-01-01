@@ -158,6 +158,11 @@ h1 span { color: var(--cyan); }
   margin-top: 14px;
 }
 
+.title-panel .cta-row .btn {
+  padding: 11px 16px;
+  font-size: 13px;
+}
+
 .btn {
   border: none;
   border-radius: 11px;
@@ -177,6 +182,8 @@ h1 span { color: var(--cyan); }
 .btn.small { padding: 8px 14px; font-size: 12px; }
 .btn.primary { background: linear-gradient(135deg, #e63946, #f97316); color: #fff; }
 .btn.secondary { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+.btn.motion { background: linear-gradient(135deg, #7c3aed, #0891b2); color: #fff; }
+.btn.motion.active { background: linear-gradient(135deg, #059669, #0891b2); box-shadow: 0 0 18px rgba(16, 185, 129, 0.55); }
 .btn.vr { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
 .btn.ghost { background: rgba(148, 163, 184, 0.2); color: #fff; border: 1px solid rgba(148, 163, 184, 0.3); }
 
@@ -253,6 +260,136 @@ h1 span { color: var(--cyan); }
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.hud-btn.active {
+  background: rgba(5, 150, 105, 0.85);
+  border-color: #34d399;
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.45);
+}
+
+/* Edge Screen Vignettes (Damage flash + Qi ready aura) */
+.screen-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  z-index: 8;
+}
+
+.screen-vignette.hurt {
+  box-shadow: inset 0 0 110px 30px rgba(239, 68, 68, 0.65);
+}
+
+.screen-vignette.hurt.flash {
+  opacity: 1;
+}
+
+.screen-vignette.qi {
+  box-shadow: inset 0 0 85px 18px rgba(250, 204, 21, 0.38);
+}
+
+.screen-vignette.qi.show {
+  opacity: 1;
+  animation: qiPulse 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes qiPulse {
+  from { opacity: 0.45; }
+  to { opacity: 0.95; }
+}
+
+/* Floating Webcam Motion Mode PiP */
+.webcam-pip {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 236px;
+  background: rgba(9, 16, 30, 0.90);
+  border: 2px solid rgba(56, 189, 248, 0.6);
+  border-radius: 14px;
+  padding: 8px;
+  z-index: 25;
+  pointer-events: auto;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+}
+
+.webcam-pip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.webcam-pip-title {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #7dd3fc;
+}
+
+.webcam-pip-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.pip-icon-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #fff;
+  border-radius: 6px;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#webcam-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.webcam-status {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.webcam-pip-foot {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.webcam-pip-foot select {
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 10px;
+  padding: 2px 4px;
+}
+
+.webcam-hint {
+  font-size: 9px;
+  color: #cbd5e1;
+  font-weight: 700;
 }
 
 .mandarin-pill {
@@ -404,6 +541,118 @@ h1 span { color: var(--cyan); }
 .stat-val.gold { color: var(--gold); }
 .moves-line { font-size: 13px; color: #bae6fd; margin-bottom: 10px; }
 
+/* Mandarin Lightning Quiz */
+.quiz-panel {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 10px 0 12px;
+}
+
+.quiz-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quiz-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quiz-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+}
+
+.quiz-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+.quiz-badge.gold {
+  background: rgba(250, 204, 21, 0.2);
+  color: #fde047;
+}
+
+.quiz-head-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.quiz-prompt {
+  font-size: 13px;
+  color: #e2e8f0;
+  margin: 8px 0 10px;
+}
+
+.quiz-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.quiz-choice {
+  background: var(--bg-card);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.quiz-choice:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--cyan);
+}
+
+.quiz-choice.correct {
+  border-color: #22c55e;
+  background: rgba(22, 163, 74, 0.28);
+}
+
+.quiz-choice.wrong {
+  border-color: #ef4444;
+  background: rgba(220, 38, 38, 0.25);
+}
+
+.quiz-foot {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 28px;
+  gap: 8px;
+}
+
+.quiz-feedback {
+  font-size: 12px;
+  font-weight: 800;
+  color: #bae6fd;
+}
+
+.scroll-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
 .vocab-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -417,6 +666,13 @@ h1 span { color: var(--cyan); }
   padding: 9px 6px;
   color: var(--text);
   cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.vocab-card.speaking {
+  transform: scale(1.05);
+  box-shadow: 0 0 18px var(--tone, var(--gold));
+  border-width: 2px;
 }
 
 .vc-zh { font-size: 20px; font-weight: 900; color: var(--tone, #fff); }
