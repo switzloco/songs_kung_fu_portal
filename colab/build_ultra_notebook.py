@@ -51,7 +51,7 @@ def build_notebook() -> dict:
 
 Built for **Google Colab AI Ultra** (`H100`, `A100-80GB`, `A100-40GB`, `L4`, or `T4`)!
 
-1. **Stage 1 — Mass Concept Drawing (50 to 640+ PNGs):** Generates crisp 3/4-front, white-background, shadowless 3D-ready concept sheets using ungated **SDXL-Lightning / Juggernaut-XL** on GPU (zero API keys!) *or* optional **Gemini Imagen / Nano Banana** if `GEMINI_API_KEY` is added to Colab Secrets. Cuts out clean RGBA backgrounds with `rembg` and skips any images already committed in `switzloco/songs_kung_fu_portal`.
+1. **Stage 1 — Mass Concept Drawing (50 to 640+ PNGs):** Generates crisp 3/4-front, white-background, shadowless 3D-ready concept sheets using **RealVisXL V5.0 / Juggernaut-XL / SDXL-Lightning** on GPU (zero API keys!), or automatically uses **Imagen 4 (`imagen-4.0-generate-001`)** (with `GEMINI_API_KEY`) / **4-step SDXL-Lightning CPU fallback** when connected to a **CPU** runtime. Cuts out clean RGBA backgrounds with `rembg` and skips any images already committed in `switzloco/songs_kung_fu_portal`.
 2. **Stage 2 — Split-VRAM Image-to-3D:** Converts drawn concepts into textured `.glb` meshes via **Microsoft TRELLIS** *(MIT commercial-safe)* or **Tencent Hunyuan3D-2.1** (Phase 2A shape batch -> clear VRAM -> Phase 2B PBR paint batch).
 3. **Stage 3 — Dual Export (Web/WebXR + Meta Quest Unity):** Seam-welded quadric decimation matching **REDLINE**'s pipeline -> exports Three.js `.glb`, Unity `.obj` + `_tex.png`, 3-view QA sheets, rolling contact sheets, and `SongsKungFu_Portal_Pack.zip`.
 
@@ -72,12 +72,14 @@ USE_GOOGLE_DRIVE = True  #@param {type:"boolean"}
 DRIVE_FOLDER_NAME = "SongsKungFu_3D_Factory/portal_ultra_1000"  #@param {type:"string"}
 
 if torch.cuda.is_available():
+    DEVICE = "cuda"
     GPU_NAME = torch.cuda.get_device_name(0)
     VRAM_GB = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     torch.backends.cudnn.benchmark = True
 else:
+    DEVICE = "cpu"
     GPU_NAME = "CPU"
     VRAM_GB = 0.0
 
@@ -104,7 +106,7 @@ elif VRAM_GB >= 12:
 else:
     TIER = "CPU_ONLY"
     BATCH_SIZE = 1
-    DEFAULT_STEPS = 16
+    DEFAULT_STEPS = 4
     ALLOW_MULTISEED = False
 
 print(f"GPU: {GPU_NAME} ({VRAM_GB:.1f} GB VRAM) -> Tier: {TIER} | BATCH_SIZE={BATCH_SIZE} | STEPS={DEFAULT_STEPS}")
@@ -143,21 +145,26 @@ import sys
 def pip_install(*pkgs):
     subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *pkgs])
 
+import torch
+_has_cuda = torch.cuda.is_available()
+_rembg_pkgs = ("onnxruntime-gpu", "rembg[gpu]") if _has_cuda else ("onnxruntime", "rembg[cpu]")
+
 pip_install(
     "diffusers>=0.32.0",
     "transformers>=4.46.0",
     "accelerate>=1.0.0",
     "safetensors",
+    "huggingface_hub",
+    "google-genai",
     "pillow>=10.4.0",
     "numpy",
     "trimesh",
     "pymeshlab",
-    "onnxruntime-gpu",
-    "rembg[gpu]",
+    *_rembg_pkgs,
     "imageio",
     "tqdm",
 )
-print("Core AI Ultra image + mesh pipeline packages ready!")
+print(f"Core AI Ultra image + mesh pipeline packages ready! (CUDA={_has_cuda})")
 """,
         ),
         code_cell(
@@ -215,6 +222,7 @@ for k, v in sorted(counts.items()):
             """#@title 4. Stage 1 — High-Throughput Concept Drawing (SDXL / Juggernaut-XL / Optional Gemini)
 import gc
 import math
+import os
 import time
 import numpy as np
 import torch
@@ -281,69 +289,118 @@ def save_contact_sheet(paths, out_path):
         draw.text((c * tile + 8, r * (tile + 22) + 4), p.stem[:26], fill=(255, 224, 96))
     sheet.save(out_path, quality=90)
 
+def _get_gemini_key():
+    key = os.environ.get("GEMINI_API_KEY")
+    if key:
+        return key
+    try:
+        from google.colab import userdata
+        return userdata.get("GEMINI_API_KEY")
+    except Exception:
+        return None
+
 pending = [
     item for item in SELECTED
     if FORCE_REGEN_IMAGES or not (DIRS["concepts_prep"] / f"{item['name']}.png").exists()
 ]
 print(f"Pending Stage 1 images: {len(pending)} (skipping {len(SELECTED) - len(pending)} already ready)")
 
-if pending and IMAGE_BACKEND == "gemini_imagen":
-    from google.colab import userdata
+ACTIVE_BACKEND = IMAGE_BACKEND
+GEMINI_KEY = _get_gemini_key()
+if not torch.cuda.is_available() and ACTIVE_BACKEND != "gemini_imagen":
+    if GEMINI_KEY:
+        ACTIVE_BACKEND = "gemini_imagen"
+        print("[CPU AUTO-SWITCH] Detected CPU + GEMINI_API_KEY -> using Imagen 4 (imagen-4.0-generate-001, ~3s/image)!")
+    else:
+        ACTIVE_BACKEND = "sdxl_lightning_4step"
+        print("[CPU AUTO-SWITCH] Detected CPU without GEMINI_API_KEY -> using 4-step SDXL-Lightning CPU mode (float32).")
+        print("  Tip: Add GEMINI_API_KEY in Colab Secrets (🔑 icon on left, toggle Notebook access ON) for ~3s/image Imagen 4 speed!")
+
+if pending and ACTIVE_BACKEND == "gemini_imagen":
     import io
     from google import genai
-    api_key = userdata.get("GEMINI_API_KEY")
-    client = genai.Client(api_key=api_key)
-    for i, item in enumerate(tqdm(pending, desc="Gemini Imagen")):
+    from google.genai import types
+    if not GEMINI_KEY:
+        raise RuntimeError("Add GEMINI_API_KEY in Colab Secrets (🔑 icon on left sidebar) and toggle Notebook access ON.")
+    client = genai.Client(api_key=GEMINI_KEY)
+    recent = []
+    t_all = time.time()
+    for i, item in enumerate(tqdm(pending, desc="Imagen 4")):
         raw_p = DIRS["concepts_raw"] / f"{item['name']}.png"
         prep_p = DIRS["concepts_prep"] / f"{item['name']}.png"
         resp = client.models.generate_images(
-            model="imagen-3.0-generate-002",
+            model="imagen-4.0-generate-001",
             prompt=item["prompt"],
-            config={"number_of_images": 1, "aspect_ratio": "1:1"},
+            config=types.GenerateImagesConfig(
+                number_of_images=1,
+                aspect_ratio="1:1",
+                output_mime_type="image/png",
+            ),
         )
         img = Image.open(io.BytesIO(resp.generated_images[0].image.image_bytes)).convert("RGB")
         img.save(raw_p)
-        center_subject_rgba(cut_background(img)).save(prep_p)
+        center_subject_rgba(cut_background(img), out_size=1024, fill_ratio=0.86).save(prep_p)
+        recent.append(prep_p)
+        done_n = i + 1
+        if len(recent) >= SHEET_EVERY or done_n == len(pending):
+            sheet_p = DIRS["sheets"] / f"sheet_{i // SHEET_EVERY:03d}.jpg"
+            save_contact_sheet(recent, sheet_p)
+            recent = []
+    print(f"Stage 1 Imagen 4 complete! ({len(pending)} images in {time.time() - t_all:.1f}s)")
 
 elif pending:
     from diffusers import AutoPipelineForText2Image, DPMSolverMultistepScheduler, EulerDiscreteScheduler
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    dtype = torch.float16 if device == "cuda" else torch.float32
     model_map = {
         "realvisxl_v5": "SG161222/RealVisXL_V5.0",
         "juggernaut_xl": "RunDiffusion/Juggernaut-XL-v9",
         "sdxl_base": "stabilityai/stable-diffusion-xl-base-1.0",
         "sdxl_lightning_4step": "ByteDance/SDXL-Lightning",
     }
-    if IMAGE_BACKEND == "sdxl_lightning_4step":
+    if ACTIVE_BACKEND == "sdxl_lightning_4step":
         from diffusers import StableDiffusionXLPipeline, UNet2DConditionModel
         from huggingface_hub import hf_hub_download
         from safetensors.torch import load_file
         base = "stabilityai/stable-diffusion-xl-base-1.0"
-        unet = UNet2DConditionModel.from_config(base, subfolder="unet").to("cuda", torch.float16)
+        unet = UNet2DConditionModel.from_config(base, subfolder="unet").to(device, dtype)
         ckpt = hf_hub_download("ByteDance/SDXL-Lightning", "sdxl_lightning_4step_unet.safetensors")
-        unet.load_state_dict(load_file(ckpt, device="cuda"))
-        pipe = StableDiffusionXLPipeline.from_pretrained(base, unet=unet, torch_dtype=torch.float16, variant="fp16").to("cuda")
+        unet.load_state_dict(load_file(ckpt, device=device))
+        try:
+            pipe = StableDiffusionXLPipeline.from_pretrained(base, unet=unet, torch_dtype=dtype, variant="fp16").to(device)
+        except Exception:
+            pipe = StableDiffusionXLPipeline.from_pretrained(base, unet=unet, torch_dtype=dtype).to(device)
         pipe.scheduler = EulerDiscreteScheduler.from_config(pipe.scheduler.config, timestep_spacing="trailing")
         steps = 4
         guidance = 0.0
     else:
-        mid = model_map[IMAGE_BACKEND]
-        pipe = AutoPipelineForText2Image.from_pretrained(mid, torch_dtype=torch.float16, use_safetensors=True, variant="fp16")
-        pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config, use_karras_sigmas=True)
-        if VRAM_GB >= 20:
-            pipe.to("cuda")
+        mid = model_map[ACTIVE_BACKEND]
+        if device == "cuda":
+            pipe = AutoPipelineForText2Image.from_pretrained(mid, torch_dtype=dtype, use_safetensors=True, variant="fp16")
         else:
-            pipe.enable_model_cpu_offload()
+            try:
+                pipe = AutoPipelineForText2Image.from_pretrained(mid, torch_dtype=dtype, use_safetensors=True)
+            except Exception:
+                pipe = AutoPipelineForText2Image.from_pretrained(mid, torch_dtype=dtype, use_safetensors=True, variant="fp16")
+        pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config, use_karras_sigmas=True)
+        if device == "cuda":
+            if VRAM_GB >= 20:
+                pipe.to("cuda")
+            else:
+                pipe.enable_model_cpu_offload()
+        else:
+            pipe.to("cpu")
         steps = INFERENCE_STEPS if INFERENCE_STEPS > 0 else DEFAULT_STEPS
         guidance = GUIDANCE_SCALE
 
-    print(f"Drawing {len(pending)} concepts | backend={IMAGE_BACKEND} | batch={BATCH_SIZE} | steps={steps}")
+    print(f"Drawing {len(pending)} concepts | backend={ACTIVE_BACKEND} | device={device} | batch={BATCH_SIZE} | steps={steps}")
     recent = []
     t_all = time.time()
     for start in range(0, len(pending), BATCH_SIZE):
         chunk = pending[start : start + BATCH_SIZE]
         prompts = [x["prompt"] for x in chunk]
         neg = [NEG_PROMPT] * len(chunk) if guidance > 0 else None
-        gens = [torch.Generator("cuda").manual_seed(SEED_BASE + start + j) for j in range(len(chunk))]
+        gens = [torch.Generator(device).manual_seed(SEED_BASE + start + j) for j in range(len(chunk))]
         images = pipe(
             prompt=prompts,
             negative_prompt=neg,
@@ -370,8 +427,9 @@ elif pending:
 
     del pipe
     gc.collect()
-    torch.cuda.empty_cache()
-    print("Stage 1 complete & GPU VRAM cleared!")
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    print("Stage 1 complete & memory cleared!")
 """,
         ),
         code_cell(
@@ -392,6 +450,8 @@ FORCE_REGEN_3D = False  #@param {type:"boolean"}
 
 if not RUN_3D_STAGE:
     print("Stage 2 skipped (set RUN_3D_STAGE=True to sculpt textured 3D .glb models).")
+elif not torch.cuda.is_available():
+    print("Stage 2 (TRELLIS / Hunyuan3D) requires a GPU runtime. Your Stage 1 PNGs are safely saved in Google Drive — connect an L4/T4/A100 later to sculpt 3D .glb meshes!")
 else:
     ready = [
         item for item in SELECTED
