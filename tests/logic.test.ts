@@ -15,7 +15,9 @@ import {
 import { getNextPhaseStartTime, getPhaseAtTime, LEVEL_1_EPISODE, LEVEL_2_EPISODE } from '../src/logic/EpisodeCatalog';
 import {
   buildQuizQuestions,
+  formatScaffoldBadge,
   getMandarinWordsForLevel,
+  getScaffoldStage,
   LEVEL1_MANDARIN_WORDS,
   LEVEL2_MANDARIN_WORDS,
   MandarinPromptScheduler,
@@ -436,5 +438,47 @@ describe('CoachVoiceBank (50 Mandarin responses)', () => {
       prev = r.id;
     }
     void lastId;
+  });
+});
+
+describe('Didactic TPR, Progressive Fading & Word-Weakness (v0.9)', () => {
+  test('getScaffoldStage fades from full -> pinyin_only -> hanzi_recall as mastery grows', () => {
+    expect(getScaffoldStage(0)).toBe('full');
+    expect(getScaffoldStage(1)).toBe('full');
+    expect(getScaffoldStage(2)).toBe('pinyin_only');
+    expect(getScaffoldStage(3)).toBe('pinyin_only');
+    expect(getScaffoldStage(4)).toBe('hanzi_recall');
+    expect(getScaffoldStage(5)).toBe('hanzi_recall');
+
+    const kick = LEVEL1_MANDARIN_WORDS.find((w) => w.id === 'ti')!;
+    const full = formatScaffoldBadge(kick, 0, true);
+    expect(full.sub).toContain('Kick');
+    const mid = formatScaffoldBadge(kick, 2, true);
+    expect(mid.sub).not.toContain('Kick');
+    expect(mid.sub).toContain('tī');
+    const master = formatScaffoldBadge(kick, 4, true);
+    expect(master.main).toBe('踢');
+    expect(master.sub).toBe('RECALL 3×');
+  });
+
+  test('MandarinPromptScheduler.consumeExpired returns missed word exactly once', () => {
+    const sched = new MandarinPromptScheduler();
+    const call = sched.update(16.5, 1, ['punch', 'kick']);
+    expect(call).not.toBeNull();
+    sched.update(22.0, 1, ['punch', 'kick']);
+    const missed = sched.consumeExpired();
+    expect(missed).not.toBeNull();
+    expect(missed!.id).toBe(call!.word.id);
+    expect(sched.consumeExpired()).toBeNull();
+  });
+
+  test('resolveStrike with matchedWeakness shatters shield and deals bonus damage', () => {
+    const foe = makeEnemy({ kind: 'bruiser', hp: 130, maxHp: 130, shieldHp: 55 });
+    const res = resolveStrike(foe, 'fists', { matchedWeakness: true });
+    expect(res.shieldBroken).toBe(true);
+    expect(res.critical).toBe(true);
+    expect(foe.shieldHp).toBe(0);
+    expect(res.damage).toBeGreaterThanOrEqual(40);
+    expect(res.qiGain).toBeGreaterThanOrEqual(20);
   });
 });

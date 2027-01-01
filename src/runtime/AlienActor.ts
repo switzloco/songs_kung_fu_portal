@@ -5,7 +5,9 @@ export interface ActiveEnemy {
   state: CombatEnemyState;
   group: THREE.Group;
   body: THREE.Group;
+  spriteMat: THREE.MeshBasicMaterial;
   shieldMesh: THREE.Mesh | null;
+  weaknessSprite: THREE.Sprite | null;
   hpBarBg: THREE.Mesh;
   hpBarFill: THREE.Mesh;
   telegraphRing: THREE.Mesh;
@@ -40,10 +42,117 @@ export interface PickupItem {
   dead: boolean;
 }
 
-export function buildEnemyMesh(kind: EnemyKind): {
+export interface EnemySpawnOptions {
+  variant?: number;
+  isLevel2?: boolean;
+  weaknessWordId?: string;
+  weaknessTrigger?: 'punch' | 'kick' | 'weapon_broadsword' | 'weapon_fan';
+  weaknessBadge?: { main: string; sub: string; colorHex: string };
+}
+
+const spriteTexCache = new Map<string, THREE.Texture>();
+const sharedLoader = new THREE.TextureLoader();
+
+function getEnemyTexture(path: string): THREE.Texture {
+  const existing = spriteTexCache.get(path);
+  if (existing) return existing;
+  const tex = sharedLoader.load(path);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  spriteTexCache.set(path, tex);
+  return tex;
+}
+
+function makeWeaknessBadgeSprite(main: string, sub: string, colorHex: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 104;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = 'rgba(9, 16, 30, 0.90)';
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(10, 10, 300, 84, 24);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = colorHex;
+  ctx.font = '900 38px "Noto Sans SC", system-ui, sans-serif';
+  ctx.fillText(main, 160, sub ? 38 : 54);
+  if (sub) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 22px system-ui, sans-serif';
+    ctx.fillText(sub, 160, 74);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
+  );
+  sprite.renderOrder = 18;
+  return sprite;
+}
+
+function pickSpriteSpec(
+  kind: EnemyKind,
+  variant: number,
+  isLevel2: boolean,
+): { file: string; w: number; h: number; centerY: number; hoverRingColor: number } {
+  if (kind === 'scout') {
+    const isRobot = variant % 2 === 1;
+    return {
+      file: isRobot
+        ? 'assets/sprites/enemy_scout_robot_cutout.png'
+        : 'assets/sprites/enemy_scout_alien_cutout.png',
+      w: 1.56,
+      h: 1.82,
+      centerY: 0.92,
+      hoverRingColor: isRobot ? 0x38bdf8 : 0x22d3ee,
+    };
+  }
+  if (kind === 'imp') {
+    const isOrb = variant % 2 === 1;
+    return {
+      file: isOrb
+        ? 'assets/sprites/enemy_imp_orb_robot_cutout.png'
+        : 'assets/sprites/enemy_imp_drone_cutout.png',
+      w: 1.44,
+      h: 1.44,
+      centerY: 1.62,
+      hoverRingColor: isOrb ? 0x38bdf8 : 0xa855f7,
+    };
+  }
+  if (kind === 'bruiser') {
+    return {
+      file: 'assets/sprites/enemy_bruiser_mech_cutout.png',
+      w: 1.98,
+      h: 2.18,
+      centerY: 1.10,
+      hoverRingColor: 0xf59e0b,
+    };
+  }
+  return {
+    file: isLevel2
+      ? 'assets/sprites/enemy_boss_fengmo_cutout.png'
+      : 'assets/sprites/enemy_boss_xingba_cutout.png',
+    w: 2.65,
+    h: 2.98,
+    centerY: 1.49,
+    hoverRingColor: isLevel2 ? 0xf43f5e : 0xfacc15,
+  };
+}
+
+export function buildEnemyMesh(
+  kind: EnemyKind,
+  opts: EnemySpawnOptions = {},
+): {
   group: THREE.Group;
   body: THREE.Group;
+  spriteMat: THREE.MeshBasicMaterial;
   shieldMesh: THREE.Mesh | null;
+  weaknessSprite: THREE.Sprite | null;
   hpBarBg: THREE.Mesh;
   hpBarFill: THREE.Mesh;
   telegraphRing: THREE.Mesh;
@@ -52,167 +161,117 @@ export function buildEnemyMesh(kind: EnemyKind): {
   const body = new THREE.Group();
   group.add(body);
 
+  const variant = opts.variant ?? 0;
+  const isLevel2 = Boolean(opts.isLevel2);
+  const spec = pickSpriteSpec(kind, variant, isLevel2);
+
+  // Grounded elliptical contact shadow disc
+  const shadowR = kind === 'boss' ? 0.92 : kind === 'bruiser' ? 0.72 : 0.56;
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(shadowR, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0x050912,
+      transparent: true,
+      opacity: kind === 'imp' ? 0.28 : 0.45,
+      depthWrite: false,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(1.05, 0.54, 1.0);
+  shadow.position.y = 0.015;
+  group.add(shadow);
+
+  // Subtle glowing floor hover ring tinted by enemy type
+  const hoverRing = new THREE.Mesh(
+    new THREE.RingGeometry(shadowR * 0.86, shadowR * 1.04, 32),
+    new THREE.MeshBasicMaterial({
+      color: spec.hoverRingColor,
+      transparent: true,
+      opacity: 0.36,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  hoverRing.rotation.x = -Math.PI / 2;
+  hoverRing.position.y = 0.022;
+  group.add(hoverRing);
+
+  // Crisp photorealistic transparent cutout standee
+  const tex = getEnemyTexture(spec.file);
+  const spriteMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    color: 0xffffff,
+    transparent: true,
+    alphaTest: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const standee = new THREE.Mesh(new THREE.PlaneGeometry(spec.w, spec.h), spriteMat);
+  standee.position.y = spec.centerY;
+  body.add(standee);
+
+  // Translucent 3D amber hex energy shield overlay (broken by Kick 踢, Broadsword 刀, or Weakness!)
   let shieldMesh: THREE.Mesh | null = null;
-
-  if (kind === 'scout') {
-    // Sleek dark-bronze & jade armored extraterrestrial Wuxia warrior on brushed-titanium hover disc
-    const armor = new THREE.MeshStandardMaterial({ color: 0x1e4d45, roughness: 0.30, metalness: 0.72 });
-    const bronze = new THREE.MeshStandardMaterial({ color: 0x8c6d3f, roughness: 0.34, metalness: 0.82 });
-    const titanium = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.25, metalness: 0.88 });
-    const cyan = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.35, roughness: 0.15 });
-
-    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.12, 24), titanium);
-    saucer.position.y = 0.24;
-    const saucerGlow = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.025, 8, 28), cyan);
-    saucerGlow.rotation.x = Math.PI / 2;
-    saucerGlow.position.y = 0.24;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.54, 0.28), armor);
-    torso.position.y = 0.74;
-    const pauldronL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), bronze);
-    pauldronL.position.set(-0.29, 0.94, 0);
-    const pauldronR = pauldronL.clone();
-    pauldronR.position.x = 0.29;
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.09, 0.30), bronze);
-    belt.position.y = 0.52;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), titanium);
-    head.scale.set(0.95, 1.08, 1.05);
-    head.position.y = 1.24;
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 6), bronze);
-    crest.position.set(0, 1.48, -0.02);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.065, 0.09), cyan);
-    visor.position.set(0, 1.25, 0.18);
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.11), armor);
-    armL.position.set(-0.32, 0.76, 0.10);
-    armL.rotation.x = -0.5;
-    const armR = armL.clone();
-    armR.position.x = 0.32;
-    body.add(saucer, saucerGlow, torso, pauldronL, pauldronR, belt, head, crest, visor, armL, armR);
-  } else if (kind === 'imp') {
-    // Sleek dark-titanium & obsidian aerial recon drone with glowing amber optics
-    const slate = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.28, metalness: 0.85 });
-    const violet = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.32, metalness: 0.72 });
-    const amber = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 1.4 });
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.30, 1), slate);
-    core.position.y = 1.65;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.028, 8, 24), violet);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 1.65;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), amber);
-    eye.position.set(0, 1.66, 0.26);
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.07, 0.16), slate);
-    wingL.position.set(-0.52, 1.72, -0.04);
-    wingL.rotation.z = 0.22;
-    const wingR = wingL.clone();
-    wingR.position.x = 0.52;
-    wingR.rotation.z = -0.22;
-    body.add(core, ring, eye, wingL, wingR);
-  } else if (kind === 'bruiser') {
-    // Bulky violet dojo bruiser with breakable amber hexagonal energy shield!
-    const purple = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.42 });
-    const vest = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 });
-    const brass = new THREE.MeshStandardMaterial({ color: 0xe7bd54, metalness: 0.85, roughness: 0.25 });
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.68, 0.18, 20), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7 }));
-    disc.position.y = 0.18;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.84, 0.46), vest);
-    torso.position.y = 0.84;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), purple);
-    head.position.y = 1.48;
-    const bracerL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.48, 0.24), brass);
-    bracerL.position.set(-0.52, 0.92, 0.14);
-    const bracerR = bracerL.clone();
-    bracerR.position.x = 0.52;
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-    eye.position.set(0, 1.50, 0.24);
-    body.add(disc, torso, head, bracerL, bracerR, eye);
-
-    // Translucent amber energy shield (broken cleanly by Kick 踢 or Broadsword 刀!)
+  if (kind === 'bruiser' || kind === 'boss') {
+    const sr = kind === 'boss' ? 0.82 : 0.62;
     shieldMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.58, 0.58, 0.04, 6),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
+      new THREE.CylinderGeometry(sr, sr, 0.04, 6),
+      new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.32,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
     );
     const rim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.58, 0.03, 6, 6),
+      new THREE.TorusGeometry(sr, 0.036, 6, 6),
       new THREE.MeshBasicMaterial({ color: 0xfde047 }),
     );
     rim.rotation.x = Math.PI / 2;
     shieldMesh.add(rim);
     shieldMesh.rotation.x = Math.PI / 2;
-    shieldMesh.position.set(0, 0.98, 0.44);
+    shieldMesh.position.set(0, kind === 'boss' ? 1.48 : 1.12, 0.22);
     body.add(shieldMesh);
-  } else {
-    // Towering Golden-Armored Commander Xing-Ba Boss!
-    const gold = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.85, roughness: 0.24 });
-    const obsidian = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, metalness: 0.55, roughness: 0.4 });
-    const crimson = new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.55, side: THREE.DoubleSide });
-    const cyan = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.4 });
-
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.78, 12), obsidian);
-    legL.position.set(-0.24, 0.40, 0);
-    const legR = legL.clone();
-    legR.position.x = 0.24;
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.94, 0.56), gold);
-    chest.position.y = 1.24;
-    const pauldronL = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), gold);
-    pauldronL.position.set(-0.62, 1.56, 0);
-    const pauldronR = pauldronL.clone();
-    pauldronR.position.x = 0.62;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.30, 16, 14), obsidian);
-    head.position.y = 1.98;
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.34, 6), gold);
-    crown.position.y = 2.34;
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.10, 0.10), cyan);
-    visor.position.set(0, 1.98, 0.26);
-    const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.55), crimson);
-    cape.position.set(0, 1.05, -0.36);
-    cape.rotation.x = 0.14;
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.045, 10, 32), cyan);
-    halo.position.set(0, 1.90, -0.34);
-    // Twin golden dragon horns, jade chest core crystal & glowing cyan energy halberd!
-    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.42, 8), gold);
-    hornL.position.set(-0.26, 2.26, 0.04);
-    hornL.rotation.z = 0.55;
-    const hornR = hornL.clone();
-    hornR.position.x = 0.26;
-    hornR.rotation.z = -0.55;
-    const core = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.18, 0),
-      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.25 }),
-    );
-    core.position.set(0, 1.28, 0.30);
-    const halberdShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.35, 10), gold);
-    halberdShaft.position.set(0.88, 1.24, 0.28);
-    halberdShaft.rotation.z = -0.18;
-    const halberdBlade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.035), cyan);
-    halberdBlade.position.set(1.06, 2.24, 0.28);
-    halberdBlade.rotation.z = -0.18;
-    body.add(legL, legR, chest, pauldronL, pauldronR, head, crown, hornL, hornR, visor, core, halberdShaft, halberdBlade, cape, halo);
   }
 
   // Crisp floating HP bar above enemy
-  const barY = kind === 'boss' ? 2.75 : kind === 'imp' ? 2.32 : 1.92;
-  const barW = kind === 'boss' ? 1.45 : 0.82;
+  const barY = kind === 'boss' ? 3.12 : kind === 'imp' ? 2.48 : kind === 'bruiser' ? 2.34 : 1.98;
+  const barW = kind === 'boss' ? 1.55 : 0.86;
   const hpBarBg = new THREE.Mesh(
     new THREE.PlaneGeometry(barW, 0.11),
     new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }),
   );
-  hpBarBg.position.set(0, barY, 0);
+  hpBarBg.position.set(0, barY, 0.05);
   const hpBarFill = new THREE.Mesh(
     new THREE.PlaneGeometry(barW - 0.06, 0.07),
     new THREE.MeshBasicMaterial({ color: kind === 'boss' ? 0xf59e0b : 0x22c55e, side: THREE.DoubleSide }),
   );
-  hpBarFill.position.set(0, barY, 0.015);
+  hpBarFill.position.set(0, barY, 0.065);
   group.add(hpBarBg, hpBarFill);
+
+  // Optional Mandarin Word-Weakness Badge floating right above the HP bar!
+  let weaknessSprite: THREE.Sprite | null = null;
+  if (opts.weaknessBadge) {
+    weaknessSprite = makeWeaknessBadgeSprite(
+      opts.weaknessBadge.main,
+      opts.weaknessBadge.sub,
+      opts.weaknessBadge.colorHex,
+    );
+    weaknessSprite.position.set(0, barY + 0.42, 0.12);
+    weaknessSprite.scale.set(1.38, 0.45, 1);
+    group.add(weaknessSprite);
+  }
 
   // Attack telegraph ring (glows bright red/amber before strike!)
   const telegraphRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.55, 0.78, 28),
+    new THREE.RingGeometry(shadowR * 1.02, shadowR * 1.38, 28),
     new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0, side: THREE.DoubleSide }),
   );
   telegraphRing.rotation.x = -Math.PI / 2;
   telegraphRing.position.y = 0.04;
   group.add(telegraphRing);
 
-  return { group, body, shieldMesh, hpBarBg, hpBarFill, telegraphRing };
+  return { group, body, spriteMat, shieldMesh, weaknessSprite, hpBarBg, hpBarFill, telegraphRing };
 }
 
 export function createPickupMesh(kind: 'red_envelope' | 'jade_tea'): THREE.Group {
@@ -238,7 +297,12 @@ export function createPickupMesh(kind: 'red_envelope' | 'jade_tea'): THREE.Group
   return g;
 }
 
-export function spawnEnemy(id: number, kind: EnemyKind, lane: LaneIndex): ActiveEnemy {
+export function spawnEnemy(
+  id: number,
+  kind: EnemyKind,
+  lane: LaneIndex,
+  opts: EnemySpawnOptions = {},
+): ActiveEnemy {
   const maxHp = kind === 'boss' ? 380 : kind === 'bruiser' ? 130 : kind === 'imp' ? 36 : 48;
   const shieldHp = kind === 'bruiser' ? 55 : kind === 'boss' ? 80 : 0;
   const state: CombatEnemyState = {
@@ -255,8 +319,10 @@ export function spawnEnemy(id: number, kind: EnemyKind, lane: LaneIndex): Active
     telegraphTimer: 0,
     telegraphDuration: kind === 'boss' ? 1.35 : 1.15,
     dead: false,
+    weaknessWordId: opts.weaknessWordId,
+    weaknessTrigger: opts.weaknessTrigger,
   };
-  const built = buildEnemyMesh(kind);
+  const built = buildEnemyMesh(kind, { ...opts, variant: opts.variant ?? id });
   built.group.position.set(laneToX(lane), 0, state.z);
   return {
     state,
@@ -269,21 +335,11 @@ export function spawnEnemy(id: number, kind: EnemyKind, lane: LaneIndex): Active
   };
 }
 
-export function triggerEnemyHitFlash(enemy: ActiveEnemy, duration = 0.11): void {
+export function triggerEnemyHitFlash(enemy: ActiveEnemy, duration = 0.12): void {
   enemy.hitFlashTimer = Math.max(enemy.hitFlashTimer, duration);
-  enemy.body.scale.set(1.12, 0.90, 1.12);
-  enemy.body.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    const mat = mesh.material;
-    if (mat instanceof THREE.MeshStandardMaterial) {
-      if (mat.userData.baseEmissive === undefined) {
-        mat.userData.baseEmissive = mat.emissive.getHex();
-        mat.userData.baseEmissiveIntensity = mat.emissiveIntensity;
-      }
-      mat.emissive.setHex(0xfff4d2);
-      mat.emissiveIntensity = 1.25;
-    }
-  });
+  enemy.body.scale.set(1.16, 0.85, 1);
+  enemy.body.rotation.z = (Math.random() < 0.5 ? 1 : -1) * 0.08;
+  enemy.spriteMat.color.setHex(0xfff6c2);
 }
 
 export function updateEnemyHitFlash(enemy: ActiveEnemy, dt: number): void {
@@ -294,13 +350,6 @@ export function updateEnemyHitFlash(enemy: ActiveEnemy, dt: number): void {
   enemy.hitFlashTimer -= dt;
   if (enemy.hitFlashTimer <= 0) {
     enemy.hitFlashTimer = 0;
-    enemy.body.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      const mat = mesh.material;
-      if (mat instanceof THREE.MeshStandardMaterial && mat.userData.baseEmissive !== undefined) {
-        mat.emissive.setHex(mat.userData.baseEmissive as number);
-        mat.emissiveIntensity = mat.userData.baseEmissiveIntensity as number;
-      }
-    });
+    enemy.spriteMat.color.setHex(0xffffff);
   }
 }

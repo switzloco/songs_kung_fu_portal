@@ -172,7 +172,7 @@ export class AudioDirector {
     }
   }
 
-  private playHtmlFallback(id: string, interrupt: boolean): void {
+  private playHtmlFallback(id: string, interrupt: boolean, playbackRate = 1.0): void {
     const entry = this.voiceManifest[id];
     if (!entry || this.muted) return;
     if (interrupt) this.stopActiveVoice();
@@ -182,6 +182,7 @@ export class AudioDirector {
       this.htmlAudioCache.set(id, el);
     }
     el.volume = 1.0;
+    el.playbackRate = playbackRate;
     el.currentTime = 0;
     this.activeHtmlAudio = el;
     el.onended = () => {
@@ -190,7 +191,7 @@ export class AudioDirector {
     void el.play().catch(() => { /* Autoplay blocked before gesture */ });
   }
 
-  public playVoice(id: string, interrupt = true): void {
+  public playVoice(id: string, interrupt = true, playbackRate = 1.0): void {
     this.lastPlayedVoiceId = id;
     if (this.muted) return;
     this.unlock();
@@ -199,13 +200,13 @@ export class AudioDirector {
       const ctx = this.ensureContext();
       const out = this.getOutput();
       if (!ctx || !out || ctx.state !== 'running') {
-        this.playHtmlFallback(id, interrupt);
+        this.playHtmlFallback(id, interrupt, playbackRate);
         return;
       }
       const buf = await this.fetchBuffer(id);
       if (this.muted) return;
       if (!buf) {
-        this.playHtmlFallback(id, interrupt);
+        this.playHtmlFallback(id, interrupt, playbackRate);
         return;
       }
       if (interrupt) this.stopActiveVoice();
@@ -213,6 +214,7 @@ export class AudioDirector {
       const gain = ctx.createGain();
       gain.gain.value = 1.0;
       src.buffer = buf;
+      src.playbackRate.value = playbackRate;
       src.connect(gain);
       gain.connect(out);
       this.activeVoiceSource = src;

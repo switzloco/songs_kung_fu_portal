@@ -27,10 +27,13 @@ import {
 } from '../logic/EpisodeCatalog';
 import {
   buildQuizQuestions,
+  formatScaffoldBadge,
   getMandarinWordsForLevel,
+  getScaffoldStage,
   getToneColor,
   MandarinPromptScheduler,
   type ActionTrigger,
+  type MandarinWord,
   type QuizQuestion,
 } from '../logic/MandarinDeck';
 import type { MotionSensitivity } from '../logic/MotionClassifier';
@@ -130,6 +133,8 @@ export class GameApp {
   private coachDeflectCooldown = 0;
   private titleCoachSide: -1 | 1 = -1;
   private titleCoachTimer = 6.5;
+  private tprSpotlight: { word: MandarinWord; trigger: ActionTrigger; expiresAt: number; mastered: boolean } | null = null;
+  private taughtWords = new Set<string>();
 
   private enemies: ActiveEnemy[] = [];
   private projectiles: Projectile[] = [];
@@ -342,6 +347,8 @@ export class GameApp {
         voiceClipCount: this.audio.getClipCount(),
         lastCoachVoiceId: this.audio.getLastPlayedId(),
         coachBannerZh: this.coachZh,
+        tprActiveWord: this.tprSpotlight?.word.id ?? null,
+        weaknessEnemies: this.enemies.filter((e) => Boolean(e.state.weaknessWordId)).length,
         enemiesPos: this.enemies.map((e) => ({
           kind: e.state.kind,
           lane: e.state.lane,
@@ -395,8 +402,11 @@ export class GameApp {
         }
         this.totalTime = t + 2.0;
       },
-      spawnTestEnemy: (kind: EnemyKind, lane: LaneIndex = 0, z = 0.2) => {
-        const e = spawnEnemy(this.nextEntityId++, kind, lane);
+      spawnTestEnemy: (kind: EnemyKind, lane: LaneIndex = 0, z = 0.2, variant?: number) => {
+        const e = spawnEnemy(this.nextEntityId++, kind, lane, {
+          variant: variant ?? this.nextEntityId,
+          isLevel2: this.levelNumber === 2,
+        });
         e.state.z = z;
         e.group.position.z = z;
         this.scene.add(e.group);
@@ -512,7 +522,11 @@ export class GameApp {
     });
     document.getElementById('btn-quiz-play')?.addEventListener('click', () => {
       const q = this.quizQuestions[this.quizIdx];
-      if (q) this.audio.playVoice(q.target.voiceKey);
+      if (q) this.audio.playVoice(q.target.voiceKey, true, 1.0);
+    });
+    document.getElementById('btn-quiz-slow')?.addEventListener('click', () => {
+      const q = this.quizQuestions[this.quizIdx];
+      if (q) this.audio.playVoice(q.target.voiceKey, true, 0.75);
     });
     document.getElementById('btn-quiz-hint')?.addEventListener('click', () => {
       this.quizShowHint = !this.quizShowHint;
@@ -780,6 +794,9 @@ export class GameApp {
     this.refreshResumeButton(null);
     this.stats.reset();
     this.coachPicker.reset();
+    this.tprSpotlight = null;
+    this.taughtWords.clear();
+    this.updateTprSpotlightDom();
     this.mandarin.setWordPool(getMandarinWordsForLevel(this.levelNumber));
     this.mandarin.reset();
 
@@ -992,6 +1009,10 @@ export class GameApp {
       return;
     }
     this.elapsed = next + 0.05;
+    const targetPhase = getPhaseAtTime(this.elapsed, ep);
+    if (targetPhase.portalOpen && this.masterSong.getPosition().x > -3.1) {
+      this.masterSong.teleportTo(COACH_SIDELINE_X, COACH_SIDELINE_Z, 0.48);
+    }
     this.checkPhaseTransition();
     this.updateHud();
   }
@@ -1019,6 +1040,7 @@ export class GameApp {
       this.masterSong.play('cheer', 1.8);
       this.fx.spawnRing(new THREE.Vector3(-3.45, 0.08, -1.55), 0xfacc15, 2.4);
       this.masterSong.scheduleMoveTo(2.0, COACH_SIDELINE_X, COACH_SIDELINE_Z, 3.6, null, 'ready');
+      this.showTprSpotlight('dao', 'weapon_broadsword');
     }
 
     this.coachText = phase.subtitle;
@@ -1032,6 +1054,10 @@ export class GameApp {
       this.masterSong.moveTo(0.0, -1.25, 3.8, null);
       this.masterSong.play('bow', 1.4);
       this.audio.playVoice(phase.coachVoiceKey);
+      this.showTprSpotlight(
+        this.levelNumber === 2 ? 'shan' : 'quan',
+        this.levelNumber === 2 ? 'weapon_fan' : 'punch',
+      );
     } else if (phase.kind === 'scouts') {
       this.audio.setIntensity('combat');
       this.masterSong.setHoldingBoard(false);
@@ -1067,7 +1093,9 @@ export class GameApp {
         this.levelNumber === 2 ? 'BOSS: FENG-MO!' : 'BOSS: XING-BA!',
         this.levelNumber === 2 ? '扇 风魔首领! DEFLECT & SQUAT 马步!' : '马步 SQUAT & 刀 CLEAVE!',
       );
-      const boss = spawnEnemy(this.nextEntityId++, 'boss', 0);
+      const boss = spawnEnemy(this.nextEntityId++, 'boss', 0, {
+        isLevel2: this.levelNumber === 2,
+      });
       if (this.levelNumber === 2) {
         boss.state.maxHp = 480;
         boss.state.hp = 480;
@@ -1225,6 +1253,46 @@ export class GameApp {
     this.coachZh = resp.hanzi;
     this.coachPy = resp.pinyin;
     this.coachText = resp.en;
+    const cPos = this.masterSong.getPosition();
+    this.fx.spawnCalloutSprite(
+      new THREE.Vector3(cPos.x, 2.25, cPos.z + 0.2),
+      resp.hanzi,
+      resp.en,
+      '#fde047',
+    );
+  }
+
+  private showTprSpotlight(wordId: string, trigger: ActionTrigger): void {
+    if (this.taughtWords.has(wordId)) return;
+    const word = getMandarinWordsForLevel(this.levelNumber).find((w) => w.id === wordId);
+    if (!word) return;
+    this.taughtWords.add(wordId);
+    this.tprSpotlight = {
+      word,
+      trigger,
+      expiresAt: this.totalTime + 4.8,
+      mastered: false,
+    };
+    this.updateTprSpotlightDom();
+  }
+
+  private updateTprSpotlightDom(): void {
+    const el = document.getElementById('tpr-spotlight');
+    if (!el) return;
+    if (!this.tprSpotlight) {
+      el.classList.add('hidden');
+      el.classList.remove('mastered');
+      return;
+    }
+    const { word, mastered } = this.tprSpotlight;
+    el.classList.remove('hidden');
+    el.classList.toggle('mastered', mastered);
+    el.style.setProperty('--tone', mastered ? '#22c55e' : getToneColor(word.tone));
+    if (mastered) {
+      el.innerHTML = `<span class="tpr-icon">✅</span><div class="tpr-body"><span class="tpr-zh">明白! ${word.hanzi}</span><span class="tpr-py">${word.pinyin} = ${word.shortEn}</span><span class="tpr-en">MASTERED!</span></div>`;
+    } else {
+      el.innerHTML = `<span class="tpr-icon">${word.icon}</span><div class="tpr-body"><span class="tpr-zh">${word.hanzi}</span><span class="tpr-py">${word.pinyin}</span><span class="tpr-en">${word.shortEn.toUpperCase()} — DO IT NOW!</span></div>`;
+    }
   }
 
   private applyPlayerDamage(amount: number, shake: number, breakCombo: boolean): boolean {
@@ -1276,15 +1344,28 @@ export class GameApp {
   }
 
   private checkMandarinTrigger(action: ActionTrigger): void {
+    if (this.tprSpotlight && !this.tprSpotlight.mastered && this.tprSpotlight.trigger === action) {
+      this.tprSpotlight.mastered = true;
+      this.tprSpotlight.expiresAt = this.totalTime + 0.9;
+      this.mandarin.markPracticed(this.tprSpotlight.word.id, 1);
+      this.updateTprSpotlightDom();
+    }
+    const activeBefore = this.mandarin.getActiveCallout();
+    const stage = activeBefore ? getScaffoldStage(this.mandarin.getMastery(activeBefore.word.id)) : 'full';
     const hit = this.mandarin.checkAction(action);
     if (!hit) return;
+    const mult = stage === 'hanzi_recall' ? 3 : stage === 'pinyin_only' ? 2 : 1;
+    const bonus = 250 * mult;
     this.stats.mandarinHits += 1;
-    this.stats.addHit(250);
+    this.stats.addHit(bonus);
     this.qi = Math.min(100, this.qi + 22);
     this.hp = Math.min(100, this.hp + 8);
     this.audio.sfxSuccess();
     this.audio.playVoice('mingbai');
-    this.spawnBannerPop(`明白! ${hit.hanzi}`, `${hit.pinyin} • +250 BONUS`);
+    this.spawnBannerPop(
+      `明白! ${hit.hanzi}${mult > 1 ? ` ${mult}×` : ''}`,
+      `${hit.pinyin} (${hit.shortEn}) • +${bonus} BONUS`,
+    );
   }
 
   private performStrike(isHeavy: boolean, side?: number): void {
@@ -1389,16 +1470,27 @@ export class GameApp {
 
     // Melee strike resolution across enemies
     let landed = false;
+    const strikeTrigger: ActionTrigger =
+      this.activeWeapon === 'broadsword'
+        ? 'weapon_broadsword'
+        : this.activeWeapon === 'fan'
+          ? 'weapon_fan'
+          : 'punch';
     for (const enemy of this.enemies) {
       if (!canHitEnemy(this.lane, enemy.state, this.activeWeapon, false)) continue;
+      const matchedWeakness = Boolean(
+        enemy.state.weaknessTrigger && enemy.state.weaknessTrigger === strikeTrigger,
+      );
       const res = resolveStrike(enemy.state, this.activeWeapon, {
         isHeavy,
         kickMultiplier: student.kickPowerBonus,
         qiGainMultiplier: student.qiGainBonus,
         combo: this.stats.combo,
+        matchedWeakness,
       });
       if (!res.hit) continue;
       landed = true;
+      if (matchedWeakness) this.onWeaknessMatched(enemy);
       this.applyHitFeedback(enemy, res);
     }
 
@@ -1426,14 +1518,37 @@ export class GameApp {
 
     for (const enemy of this.enemies) {
       if (!canHitEnemy(this.lane, enemy.state, this.activeWeapon, true)) continue;
+      const matchedWeakness = enemy.state.weaknessTrigger === 'kick';
       const res = resolveStrike(enemy.state, this.activeWeapon, {
         isKick: true,
         kickMultiplier: student.kickPowerBonus,
         qiGainMultiplier: student.qiGainBonus,
         combo: this.stats.combo,
+        matchedWeakness,
       });
-      if (res.hit) this.applyHitFeedback(enemy, res, true);
+      if (res.hit) {
+        if (matchedWeakness) this.onWeaknessMatched(enemy);
+        this.applyHitFeedback(enemy, res, true);
+      }
     }
+  }
+
+  private onWeaknessMatched(enemy: ActiveEnemy): void {
+    const wid = enemy.state.weaknessWordId;
+    enemy.state.weaknessWordId = undefined;
+    enemy.state.weaknessTrigger = undefined;
+    if (enemy.weaknessSprite) {
+      enemy.group.remove(enemy.weaknessSprite);
+      enemy.weaknessSprite = null;
+    }
+    if (!wid) return;
+    const word = getMandarinWordsForLevel(this.levelNumber).find((w) => w.id === wid);
+    if (!word) return;
+    this.mandarin.markPracticed(word.id, 1);
+    this.stats.mandarinHits += 1;
+    this.stats.addHit(180);
+    this.audio.sfxSuccess();
+    this.spawnBannerPop(`MANDARIN CRIT! ${word.hanzi}`, `${word.pinyin} = ${word.shortEn} • +180`);
   }
 
   private breakWarmupBoard(): void {
@@ -1453,6 +1568,12 @@ export class GameApp {
     this.qi = Math.min(100, this.qi + 14);
     this.audio.sfxWoodBreak();
     this.speakCoachReaction('praise_hit', { force: true, minGapSec: 0.4 });
+    if (this.stats.boardsBroken === 1) {
+      this.showTprSpotlight(
+        this.levelNumber === 2 ? 'feng' : 'ti',
+        this.levelNumber === 2 ? 'weapon_fan' : 'kick',
+      );
+    }
     const pos = this.masterSong.getBoardWorldPos();
     this.fx.spawnBurst(pos, 0xdeb887, 16, 4.8, true);
     this.fx.spawnRing(new THREE.Vector3(pos.x, 0.04, pos.z), 0xfacc15, 2.2);
@@ -1587,7 +1708,31 @@ export class GameApp {
       else kind = Math.random() < 0.55 ? 'imp' : 'scout';
     }
 
-    const e = spawnEnemy(this.nextEntityId++, kind, lane);
+    // ~38% of non-boss enemies carry a Mandarin Word-Weakness Badge for active recall!
+    let weaknessWordId: string | undefined;
+    let weaknessTrigger: 'punch' | 'kick' | 'weapon_broadsword' | 'weapon_fan' | undefined;
+    let weaknessBadge: { main: string; sub: string; colorHex: string } | undefined;
+    if (kind !== 'boss' && Math.random() < 0.38) {
+      const poolIds = ['quan', 'ti'];
+      if (this.unlockedWeapons.includes('broadsword')) poolIds.push('dao');
+      if (this.unlockedWeapons.includes('fan')) poolIds.push('shan');
+      const pickId = poolIds[Math.floor(Math.random() * poolIds.length)];
+      const word = getMandarinWordsForLevel(this.levelNumber).find((w) => w.id === pickId);
+      if (word && (word.trigger === 'punch' || word.trigger === 'kick' || word.trigger === 'weapon_broadsword' || word.trigger === 'weapon_fan')) {
+        weaknessWordId = word.id;
+        weaknessTrigger = word.trigger;
+        const badge = formatScaffoldBadge(word, this.mandarin.getMastery(word.id), this.subs.en);
+        weaknessBadge = { main: badge.main, sub: badge.sub, colorHex: getToneColor(word.tone) };
+      }
+    }
+
+    const e = spawnEnemy(this.nextEntityId++, kind, lane, {
+      variant: this.nextEntityId,
+      isLevel2: this.levelNumber === 2,
+      weaknessWordId,
+      weaknessTrigger,
+      weaknessBadge,
+    });
     this.scene.add(e.group);
     this.enemies.push(e);
     this.fx.spawnRing(new THREE.Vector3(laneToX(lane), 1.35, -5.2), 0x22d3ee, 2.2, false);
@@ -1813,12 +1958,26 @@ export class GameApp {
     if (pillEl) {
       const avatar = '<img class="coach-avatar" src="assets/concepts/master_song_coach.png" alt="Master Song" />';
       if (callout) {
+        const stage = getScaffoldStage(this.mandarin.getMastery(callout.word.id));
+        const stageBadge =
+          stage === 'hanzi_recall'
+            ? '<span class="mp-stage recall">MASTER 3×</span>'
+            : stage === 'pinyin_only'
+              ? '<span class="mp-stage recall">RECALL 2×</span>'
+              : '<span class="mp-stage">LEARN</span>';
         pillEl.classList.add('active');
         pillEl.style.setProperty('--tone', getToneColor(callout.word.tone));
         const parts: string[] = [avatar];
-        if (this.subs.hanzi) parts.push(`<span class="mp-zh">${callout.word.hanzi}</span>`);
-        if (this.subs.pinyin) parts.push(`<span class="mp-py">${callout.word.pinyin}</span>`);
-        if (this.subs.en) parts.push(`<span class="mp-en">${callout.word.cuePrompt}</span>`);
+        if (this.subs.hanzi || stage === 'hanzi_recall') {
+          parts.push(`<span class="mp-zh">${stage === 'full' ? `${callout.word.icon} ` : ''}${callout.word.hanzi}</span>`);
+        }
+        if (this.subs.pinyin && stage !== 'hanzi_recall') {
+          parts.push(`<span class="mp-py">${callout.word.pinyin}</span>`);
+        }
+        if (this.subs.en && stage === 'full') {
+          parts.push(`<span class="mp-en">${callout.word.cuePrompt}</span>`);
+        }
+        parts.push(stageBadge);
         pillEl.innerHTML = parts.join(' ');
       } else {
         pillEl.classList.remove('active');
@@ -1857,6 +2016,10 @@ export class GameApp {
     if (this.hurtFlashTimer > 0) {
       this.hurtFlashTimer -= dt;
       if (this.hurtFlashTimer <= 0) document.getElementById('damage-vignette')?.classList.remove('flash');
+    }
+    if (this.tprSpotlight && this.totalTime >= this.tprSpotlight.expiresAt) {
+      this.tprSpotlight = null;
+      this.updateTprSpotlightDom();
     }
     if (this.webcam.isActive()) {
       this.webcam.update(this.totalTime, this.mode === 'playing');
@@ -1948,6 +2111,10 @@ export class GameApp {
     const newCall = this.mandarin.update(this.elapsed, phase.index, triggers);
     if (newCall) {
       this.audio.playVoice(newCall.word.voiceKey, false);
+    }
+    const missedCall = this.mandarin.consumeExpired();
+    if (missedCall) {
+      this.toast(`💡 ${missedCall.hanzi} (${missedCall.pinyin}) = ${missedCall.en}!`);
     }
 
     // Wave spawner
@@ -2046,6 +2213,13 @@ export class GameApp {
               e.state.telegraphTimer = 1.05;
               this.masterSong.play('squat', 1.25);
               this.audio.playVoice('coach_mabu_dodge', false);
+              this.showTprSpotlight('mabu', 'squat');
+              this.fx.spawnCalloutSprite(
+                e.group.position.clone().add(new THREE.Vector3(0, 1.9, 0)),
+                '马步!',
+                'SQUAT! (S)',
+                '#ffd166',
+              );
               this.spawnBannerPop('HIGH BEAM! SQUAT!', '马步 mǎbù (HOLD S)!');
             } else if (e.state.kind === 'scout' || e.state.kind === 'imp') {
               e.state.telegraphType = 'plasma_orb';

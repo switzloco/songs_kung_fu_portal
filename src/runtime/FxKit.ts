@@ -154,26 +154,26 @@ export class FxKit {
         }
       }
       const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 128;
+      canvas.width = 384;
+      canvas.height = 144;
       const ctx = canvas.getContext('2d')!;
-      ctx.clearRect(0, 0, 256, 128);
+      ctx.clearRect(0, 0, 384, 144);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       ctx.font = '900 54px "Noto Sans SC", system-ui, sans-serif';
       ctx.lineWidth = 11;
       ctx.strokeStyle = 'rgba(9, 16, 30, 0.92)';
-      ctx.strokeText(mainText, 128, subText ? 48 : 64);
+      ctx.strokeText(mainText, 192, subText ? 52 : 72);
       ctx.fillStyle = colorHex;
-      ctx.fillText(mainText, 128, subText ? 48 : 64);
+      ctx.fillText(mainText, 192, subText ? 52 : 72);
       if (subText) {
         ctx.font = '800 28px system-ui, sans-serif';
         ctx.lineWidth = 7;
         ctx.strokeStyle = 'rgba(9, 16, 30, 0.9)';
-        ctx.strokeText(subText, 128, 96);
+        ctx.strokeText(subText, 192, 108);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(subText, 128, 96);
+        ctx.fillText(subText, 192, 108);
       }
       tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -183,8 +183,8 @@ export class FxKit {
     const sprite = new THREE.Sprite(mat);
     sprite.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * 0.35, 0.4, 0.25));
     sprite.renderOrder = 25;
-    const baseScale = 1.25;
-    sprite.scale.set(baseScale * 0.55, baseScale * 0.275, 1);
+    const baseScale = 1.28;
+    sprite.scale.set(baseScale * 0.72, baseScale * 0.27, 1);
     this.group.add(sprite);
     this.callouts.push({
       sprite,
@@ -260,7 +260,7 @@ export class FxKit {
       const p = c.life / c.maxLife;
       c.sprite.position.y += c.velY * (1 - p * 0.55) * dt;
       const pop = p < 0.16 ? 0.55 + (p / 0.16) * 0.70 : 1.25 - Math.min(0.2, (p - 0.16) * 0.45);
-      c.sprite.scale.set(c.baseScale * pop, c.baseScale * 0.5 * pop, 1);
+      c.sprite.scale.set(c.baseScale * 1.38 * pop, c.baseScale * 0.52 * pop, 1);
       c.mat.opacity = p < 0.55 ? 1 : Math.max(0, 1 - (p - 0.55) / 0.45);
     }
   }

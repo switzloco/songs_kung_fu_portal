@@ -19,6 +19,8 @@ export interface CombatEnemyState {
   telegraphTimer: number; // >0 counts down to attack impact
   telegraphDuration: number;
   dead: boolean;
+  weaknessWordId?: string;
+  weaknessTrigger?: 'punch' | 'kick' | 'weapon_broadsword' | 'weapon_fan';
 }
 
 export interface HitResult {
@@ -104,6 +106,7 @@ export function resolveStrike(
     kickMultiplier?: number;
     qiGainMultiplier?: number;
     combo?: number;
+    matchedWeakness?: boolean;
   } = {},
 ): HitResult {
   if (enemy.dead) {
@@ -112,6 +115,7 @@ export function resolveStrike(
   const spec = WEAPON_CATALOG[weaponId];
   const isKick = Boolean(opts.isKick);
   const isHeavy = Boolean(opts.isHeavy);
+  const matchedWeakness = Boolean(opts.matchedWeakness);
   const kickMult = opts.kickMultiplier ?? 1;
   const qiMult = opts.qiGainMultiplier ?? 1;
   const combo = opts.combo ?? 0;
@@ -126,8 +130,17 @@ export function resolveStrike(
   let staggered = false;
   let critical = false;
 
-  // Shield logic: Kick (踢) or Broadsword (刀) shatters amber shields cleanly!
-  if (enemy.shieldHp > 0) {
+  // Mandarin Word-Weakness bonus: instant shield shatter + 1.85x Mandarin Crit!
+  if (matchedWeakness) {
+    if (enemy.shieldHp > 0) {
+      enemy.shieldHp = 0;
+      shieldBroken = true;
+    }
+    enemy.staggerSec = Math.max(enemy.staggerSec, 2.2);
+    staggered = true;
+    critical = true;
+    baseDmg = Math.round(baseDmg * 1.85);
+  } else if (enemy.shieldHp > 0) {
     if (isKick || spec.breaksShield) {
       enemy.shieldHp = 0;
       enemy.staggerSec = Math.max(enemy.staggerSec, 2.4);
@@ -164,7 +177,8 @@ export function resolveStrike(
   const killed = enemy.hp === 0;
   if (killed) enemy.dead = true;
 
-  const rawQi = (killed ? 14 : shieldBroken ? 16 : critical ? 10 : 6) * qiMult;
+  const rawQi =
+    ((killed ? 14 : shieldBroken ? 16 : critical ? 10 : 6) + (matchedWeakness ? 8 : 0)) * qiMult;
   return {
     hit: true,
     damage,
