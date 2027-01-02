@@ -309,7 +309,7 @@ def archetype_key(name: str) -> str:
 
 def build_model_queue(max_models: int = 500, hero_only: bool = False) -> list[dict]:
     """Build priority queue: 25 hero models first, then round-robin chunky catalog models."""
-    queue: list[dict] = [{**m, "category": m.get("category", "hero_model")} for m in HERO_MODELS]
+    queue: list[dict] = [{**m, "category": m.get("category", "hero_model"), "is_hero": True} for m in HERO_MODELS]
     seen: set[str] = {m["name"] for m in queue}
     if hero_only or max_models <= len(queue):
         return queue[:max_models]
@@ -340,6 +340,7 @@ def build_model_queue(max_models: int = 500, hero_only: bool = False) -> list[di
             "tex": 2048 if "boss" in name else 1024,
             "yaw": 0,
             "category": cat,
+            "is_hero": False,
         }
         if name.startswith(DEPRIORITIZED_PREFIXES):
             deprioritized.append(entry)
@@ -426,6 +427,7 @@ from trellis.pipelines import TrellisImageTo3DPipeline
 from trellis.utils import postprocessing_utils
 
 OUT_ROOT = Path(job["out_root"])
+CONCEPTS_RAW = Path(job.get("concepts_raw", str(OUT_ROOT / "concepts_raw")))
 RAW_GLB = Path(job["raw_glb"])
 WEB_GLB = Path(job["web_glb"])
 UNITY_MODELS = Path(job["unity_models"])
@@ -452,6 +454,77 @@ def get_rembg_session():
         _REMBG_FAILED = True
         return None
 
+def bbox_metrics(im: Image.Image) -> tuple[float, float, int]:
+    """Return (transparent_ratio, bbox_opaque_ratio, bbox_opaque_corners)."""
+    rgba = im.convert("RGBA")
+    arr = np.asarray(rgba)
+    alpha = arr[:, :, 3]
+    transparent_ratio = float((alpha < 20).mean())
+    bbox = rgba.getbbox()
+    if bbox is None:
+        return transparent_ratio, 1.0, 4
+    sub_alpha = np.asarray(rgba.crop(bbox))[:, :, 3]
+    sh, sw = sub_alpha.shape
+    bbox_opaque = float((sub_alpha > 200).mean())
+    pad = max(2, min(8, sh // 20, sw // 20))
+    if sh <= pad * 2 or sw <= pad * 2:
+        return transparent_ratio, bbox_opaque, 0
+    corners = (
+        sub_alpha[pad, pad],
+        sub_alpha[pad, sw - 1 - pad],
+        sub_alpha[sh - 1 - pad, pad],
+        sub_alpha[sh - 1 - pad, sw - 1 - pad],
+    )
+    bbox_opaque_corners = sum(1 for c in corners if int(c) > 200)
+    return transparent_ratio, bbox_opaque, bbox_opaque_corners
+
+def is_unstripped_square(im: Image.Image) -> bool:
+    """Detect opaque square backgrounds (including padded 86% squares inside transparent canvases)."""
+    transparent_ratio, bbox_opaque, bbox_opaque_corners = bbox_metrics(im)
+    return transparent_ratio < 0.12 or bbox_opaque > 0.88 or bbox_opaque_corners >= 3
+
+def strip_border_backdrop(rgba_im: Image.Image) -> Image.Image:
+    """Flood-fill remove background color ONLY from connected components touching the outer border."""
+    from scipy.ndimage import label
+    arr = np.asarray(rgba_im.convert("RGBA")).copy()
+    rgb = arr[:, :, :3].astype(np.float32)
+    h, w, _ = rgb.shape
+    p = max(2, min(6, h // 16, w // 16))
+    patches = [
+        rgb[:p, :p].reshape(-1, 3),
+        rgb[:p, w - p:].reshape(-1, 3),
+        rgb[h - p:, :p].reshape(-1, 3),
+        rgb[h - p:, w - p:].reshape(-1, 3),
+    ]
+    bg_rgb = np.median(np.concatenate(patches, axis=0), axis=0)
+    dist = np.linalg.norm(rgb - bg_rgb[None, None, :], axis=2)
+    cand = dist < 34.0
+    labeled, _ = label(cand)
+    border_labels = set()
+    border_labels.update(np.unique(labeled[0, :]).tolist())
+    border_labels.update(np.unique(labeled[h - 1, :]).tolist())
+    border_labels.update(np.unique(labeled[:, 0]).tolist())
+    border_labels.update(np.unique(labeled[:, w - 1]).tolist())
+    border_labels.discard(0)
+    if border_labels:
+        bg_mask = np.isin(labeled, list(border_labels))
+        arr[bg_mask, 3] = 0
+    return Image.fromarray(arr, "RGBA")
+
+def is_bg_v2(meta_path: Path) -> bool:
+    try:
+        return json.loads(meta_path.read_text(encoding="utf-8")).get("bg_checked") == 2
+    except Exception:
+        return False
+
+def stamp_bg_v2(meta_path: Path) -> None:
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        data["bg_checked"] = 2
+        meta_path.write_text(json.dumps(data), encoding="utf-8")
+    except Exception as exc:
+        print(f"  [WARN] Could not stamp bg_checked on {meta_path.name}: {exc}", flush=True)
+
 def write_status(stage, done, current="", succeeded=None, failed=None, error="", avg_sec=0.0):
     succ = succeeded or []
     fail = failed or []
@@ -473,40 +546,42 @@ def write_status(stage, done, current="", succeeded=None, failed=None, error="",
     }
     STATUS_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
-def ensure_clean_rgba(path: Path) -> Image.Image:
+def ensure_clean_rgba(path: Path, raw_src: Path | None = None) -> Image.Image:
     im = Image.open(path).convert("RGBA")
-    arr = np.asarray(im)
-    alpha = arr[:, :, 3]
-    transparent_ratio = float((alpha < 20).mean())
-    h, w = alpha.shape
-    pad = max(1, min(4, h // 16, w // 16))
-    corners = [
-        int(alpha[pad, pad]),
-        int(alpha[pad, w - 1 - pad]),
-        int(alpha[h - 1 - pad, pad]),
-        int(alpha[h - 1 - pad, w - 1 - pad]),
-    ]
-    opaque_corners = sum(1 for c in corners if c > 200)
-    if transparent_ratio < 0.12 or opaque_corners >= 3:
+    if is_unstripped_square(im):
+        _, before_op, before_corners = bbox_metrics(im)
+        if raw_src is not None and raw_src.exists():
+            src_rgb = Image.open(raw_src).convert("RGB")
+        else:
+            src_bbox = im.getbbox()
+            src_rgb = im.crop(src_bbox).convert("RGB") if src_bbox else im.convert("RGB")
         print(
-            f"  [REMBG] {path.name} (trans={transparent_ratio:.2%}, opaque_corners={opaque_corners}/4) -> stripping bg",
+            f"  [REMBG] {path.name} (bbox_opaque={before_op:.2f}, bbox_corners={before_corners}/4) -> stripping bg",
             flush=True,
         )
         sess = get_rembg_session()
-        stripped = False
+        stripped = None
         if sess is not None:
             try:
                 from rembg import remove
-                im = remove(im, session=sess).convert("RGBA")
-                stripped = True
+                stripped = remove(src_rgb, session=sess).convert("RGBA")
             except Exception as exc:
                 print(f"  [WARN] rembg session failed for {path.name}: {exc}", flush=True)
-        if not stripped:
-            rgb = arr[:, :, :3]
-            white = (rgb[:, :, 0] > 236) & (rgb[:, :, 1] > 236) & (rgb[:, :, 2] > 236)
-            arr = arr.copy()
-            arr[white, 3] = 0
-            im = Image.fromarray(arr, "RGBA")
+        else:
+            try:
+                from rembg import remove
+                stripped = remove(src_rgb).convert("RGBA")
+            except Exception as exc:
+                print(f"  [WARN] bare rembg failed for {path.name}: {exc}", flush=True)
+        if stripped is None or stripped.getbbox() is None or is_unstripped_square(stripped):
+            base_im = stripped if (stripped is not None and stripped.getbbox() is not None) else src_rgb.convert("RGBA")
+            im = strip_border_backdrop(base_im)
+        else:
+            im = stripped
+        if im.getbbox() is None:
+            im = strip_border_backdrop(src_rgb.convert("RGBA"))
+        _, after_op, _ = bbox_metrics(im)
+        print(f"  [REMBG OK] {path.name}: bbox_opaque {before_op:.2f} -> {after_op:.2f}", flush=True)
     bbox = im.getbbox()
     if bbox:
         crop = im.crop(bbox)
@@ -535,12 +610,33 @@ for idx, item in enumerate(MODELS, 1):
     raw_path = RAW_GLB / f"{name}.glb"
     web_path = WEB_GLB / f"{name}.glb"
     obj_path = UNITY_MODELS / f"{name}.obj"
+    meta_path = UNITY_MODELS / f"{name}.json"
+    src = Path(item["input_path"])
+    raw_src = CONCEPTS_RAW / f"{name}.png"
 
-    # Fast resume: skip immediately when all three outputs already exist
+    # Selective resume: skip hero models & v2-verified models; rebuild only unstripped-square catalog items
     if raw_path.exists() and web_path.exists() and obj_path.exists():
-        print(f"[{idx}/{len(MODELS)}] Skipping complete {name}", flush=True)
-        succeeded.append(name)
-        continue
+        if item.get("is_hero") or is_bg_v2(meta_path):
+            print(f"[{idx}/{len(MODELS)}] Skipping complete {name}", flush=True)
+            succeeded.append(name)
+            continue
+        needs_rebuild = False
+        try:
+            with Image.open(src) as check_im:
+                needs_rebuild = is_unstripped_square(check_im)
+        except Exception:
+            needs_rebuild = False
+        if not needs_rebuild:
+            stamp_bg_v2(meta_path)
+            print(f"[{idx}/{len(MODELS)}] Skipping clean cutout {name} (stamped v2)", flush=True)
+            succeeded.append(name)
+            continue
+        print(f"[REBUILD CUBE] {name} had unstripped square input -> re-sculpting cleanly", flush=True)
+        for p in (raw_path, web_path, obj_path):
+            try:
+                p.unlink()
+            except FileNotFoundError:
+                pass
 
     avg_sec = (sum(sculpt_times) / len(sculpt_times)) if sculpt_times else 0.0
     write_status("sculpting", idx - 1, name, succeeded, failed, avg_sec=avg_sec)
@@ -549,8 +645,7 @@ for idx, item in enumerate(MODELS, 1):
     try:
         did_sculpt = False
         if not raw_path.exists():
-            src = Path(item["input_path"])
-            img = ensure_clean_rgba(src)
+            img = ensure_clean_rgba(src, raw_src=raw_src)
             print(f"[{idx}/{len(MODELS)}] Sculpting {name} from {src.name} (tex={item['tex']})...", flush=True)
             outputs = pipe.run(
                 img,
@@ -585,6 +680,7 @@ for idx, item in enumerate(MODELS, 1):
                 "--tex", str(item["tex"]),
                 "--yaw", str(item.get("yaw", 0)),
             ])
+            stamp_bg_v2(meta_path)
             print(f"  [OBJ OK] {obj_path.name}", flush=True)
 
         succeeded.append(name)
@@ -665,6 +761,7 @@ def main() -> None:
         json.dump(
             {
                 "out_root": str(OUT_ROOT),
+                "concepts_raw": str(CONCEPTS_RAW),
                 "raw_glb": str(RAW_GLB),
                 "web_glb": str(WEB_GLB),
                 "unity_models": str(UNITY_MODELS),
