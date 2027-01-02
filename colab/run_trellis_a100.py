@@ -106,22 +106,26 @@ def build_py311_env() -> dict[str, str]:
     # A100 native SM 8.0 -> 5x faster CUDA extension builds!
     env["TORCH_CUDA_ARCH_LIST"] = "8.0"
     env["MAX_JOBS"] = "4"
-    env["CPATH"] = f"{PY311_ENV}/include:{env.get('CPATH', '')}"
-    env["LIBRARY_PATH"] = f"{PY311_ENV}/lib:{env.get('LIBRARY_PATH', '')}"
-    env["LD_LIBRARY_PATH"] = f"{PY311_ENV}/lib:{env.get('LD_LIBRARY_PATH', '')}"
+    inc_paths = f"{PY311_ENV}/targets/x86_64-linux/include:{PY311_ENV}/include:/usr/include"
+    lib_paths = f"{PY311_ENV}/targets/x86_64-linux/lib:{PY311_ENV}/lib"
+    env["CPATH"] = f"{inc_paths}:{env.get('CPATH', '')}"
+    env["CPLUS_INCLUDE_PATH"] = f"{inc_paths}:{env.get('CPLUS_INCLUDE_PATH', '')}"
+    env["LIBRARY_PATH"] = f"{lib_paths}:{env.get('LIBRARY_PATH', '')}"
+    env["LD_LIBRARY_PATH"] = f"{lib_paths}:{env.get('LD_LIBRARY_PATH', '')}"
     return env
 
 
 def run_cmd(cmd: str, env: dict[str, str]) -> None:
     print(f"$ {cmd}", flush=True)
     res = subprocess.run(cmd, shell=True, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    if res.stdout:
-        tail = res.stdout[-3500:]
-        print(tail, flush=True)
+    out = res.stdout or ""
+    if out:
+        print(out[-3500:], flush=True)
     if res.returncode != 0:
-        err_tail = (res.stdout or "")[-1800:]
-        write_status("install_error", 0, len(HERO_MODELS), error=f"exit {res.returncode}: {cmd[:120]}\n{err_tail}")
-        raise RuntimeError(f"Command failed (exit {res.returncode}): {cmd}\n--- TAIL ---\n{err_tail}")
+        err_lines = [l for l in out.splitlines() if any(k in l for k in ("fatal error:", "error:", "Error:"))][-12:]
+        err_summary = "\n".join(err_lines) + "\n--- TAIL ---\n" + out[-1200:]
+        write_status("install_error", 0, len(HERO_MODELS), error=f"exit {res.returncode}: {cmd[:120]}\n{err_summary}")
+        raise RuntimeError(f"Command failed (exit {res.returncode}): {cmd}\n{err_summary}")
 
 
 def has_py311_mod(mod: str, env: dict[str, str]) -> bool:
@@ -181,30 +185,26 @@ def ensure_trellis_sandbox() -> dict[str, str]:
     else:
         print("[SKIP] Core PyTorch 2.5.1 + CUDA 12.4 + xformers + spconv + kaolin already installed!", flush=True)
 
-    # Ensure OpenGL/EGL headers exist for nvdiffrast build
+    # Ensure OpenGL/EGL/GLM headers exist for CUDA rasterizer builds
     subprocess.run(
-        "apt-get update -qq && apt-get install -y -qq libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev",
+        "apt-get update -qq && apt-get install -y -qq libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libglm-dev",
         shell=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+
+    if not has_py311_mod("timm", env):
+        run_cmd(f"{PIP311} install -q timm einops kornia", env)
 
     write_status("installing", 0, len(HERO_MODELS), current="compiling_cuda_extensions")
     Path("/tmp/extensions").mkdir(parents=True, exist_ok=True)
     if not has_py311_mod("nvdiffrast.torch", env):
         if not Path("/tmp/extensions/nvdiffrast").exists():
             run_cmd("git clone -q https://github.com/NVlabs/nvdiffrast.git /tmp/extensions/nvdiffrast", env)
-        # Pin to known-good v0.3.3 release tag before pyproject/setup changes if needed
         subprocess.run("git -C /tmp/extensions/nvdiffrast checkout -q v0.3.3", shell=True)
         run_cmd(f"{PIP311} install -v --no-build-isolation --no-deps /tmp/extensions/nvdiffrast", env)
-    if not has_py311_mod("diffoctreerast", env):
-        if not Path("/tmp/extensions/diffoctreerast").exists():
-            run_cmd(
-                "git clone -q --recurse-submodules https://github.com/JeffreyXiang/diffoctreerast.git "
-                "/tmp/extensions/diffoctreerast",
-                env,
-            )
-        run_cmd(f"{PIP311} install -v --no-build-isolation --no-deps /tmp/extensions/diffoctreerast", env)
+    # Skip diffoctreerast: only used for radiance_field mode, NOT for gaussian+mesh -> .glb!
+    print("[SKIP] diffoctreerast (unused for gaussian+mesh .glb export)", flush=True)
     if not has_py311_mod("diff_gaussian_rasterization", env):
         if not Path("/tmp/extensions/mip-splatting").exists():
             run_cmd(
@@ -225,9 +225,10 @@ def ensure_trellis_sandbox() -> dict[str, str]:
         )
 
     smoke = (
-        "import sys; sys.path.insert(0, '/content/TRELLIS'); "
+        "import sys, types; sys.path.insert(0, '/content/TRELLIS'); "
         "import torch; assert torch.cuda.is_available(), 'CUDA unavailable'; "
-        "import spconv, xformers, kaolin, nvdiffrast.torch, diffoctreerast, "
+        "sys.modules.setdefault('diffoctreerast', types.ModuleType('diffoctreerast')); "
+        "import spconv, xformers, kaolin, nvdiffrast.torch, "
         "diff_gaussian_rasterization, pymeshlab, trimesh; "
         "from trellis.pipelines import TrellisImageTo3DPipeline; "
         "from trellis.utils import postprocessing_utils; "
@@ -260,6 +261,7 @@ import shutil
 import subprocess
 import sys
 import traceback
+import types
 from pathlib import Path
 
 import numpy as np
@@ -269,6 +271,11 @@ job = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 os.environ["ATTN_BACKEND"] = "xformers"
 os.environ["SPCONV_ALGO"] = "auto"
 sys.path.insert(0, "/content/TRELLIS")
+if "diffoctreerast" not in sys.modules:
+    try:
+        import diffoctreerast  # noqa: F401
+    except ImportError:
+        sys.modules["diffoctreerast"] = types.ModuleType("diffoctreerast")
 
 from trellis.pipelines import TrellisImageTo3DPipeline
 from trellis.utils import postprocessing_utils
@@ -345,6 +352,7 @@ for idx, item in enumerate(MODELS, 1):
             outputs = pipe.run(
                 img,
                 seed=42,
+                formats=["gaussian", "mesh"],
                 sparse_structure_sampler_params={"steps": 14, "cfg_strength": 7.5},
                 slat_sampler_params={"steps": 14, "cfg_strength": 3.0},
             )
