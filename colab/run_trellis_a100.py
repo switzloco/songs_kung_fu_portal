@@ -197,9 +197,8 @@ def ensure_trellis_sandbox() -> dict[str, str]:
     cublas_bad = cublas_h.exists() and ("cudaEmulationStrategy" in cublas_h.read_text(errors="ignore"))
     if (not cccl_ok) or cublas_bad:
         run_cmd(
-            f'{MM} install -y -p {PY311_ENV} -c nvidia '
-            '"cuda-cccl=12.4.*" "cuda-cudart-dev=12.4.*" "cuda-nvcc=12.4.*" '
-            '"libcublas-dev=12.4.*" "libcusolver-dev=12.4.*" "libcusparse-dev=12.4.*"',
+            f'{MM} install -y -p {PY311_ENV} -c nvidia -c conda-forge '
+            '"cuda-version=12.4" "cuda-toolkit=12.4" "cuda-libraries-dev=12.4" "cuda-cccl=12.4.*"',
             env,
         )
         # Clear any poisoned JIT extension cache from earlier mismatched headers
