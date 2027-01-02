@@ -134,12 +134,17 @@ def has_py311_mod(mod: str, env: dict[str, str]) -> bool:
     return res.returncode == 0
 
 
+def cublas_bad_check() -> bool:
+    h = PY311_ENV / "targets/x86_64-linux/include/cublas_api.h"
+    return h.exists() and ("cudaEmulationStrategy" in h.read_text(errors="ignore"))
+
+
 def ensure_trellis_sandbox() -> dict[str, str]:
     for d in (OUT_ROOT, CONCEPTS_PREP, RAW_GLB, WEB_GLB, UNITY_MODELS):
         d.mkdir(parents=True, exist_ok=True)
 
     env = build_py311_env()
-    if SMOKE_FLAG.exists():
+    if SMOKE_FLAG.exists() and not cublas_bad_check():
         print("[OK] Isolated Python 3.11 + CUDA 12.4 TRELLIS sandbox already verified.", flush=True)
         return env
 
@@ -186,12 +191,19 @@ def ensure_trellis_sandbox() -> dict[str, str]:
     else:
         print("[SKIP] Core PyTorch 2.5.1 + CUDA 12.4 + xformers + spconv + kaolin already installed!", flush=True)
 
-    # Ensure exact CUDA 12.4 cuda-cccl (cub/cub.cuh directly under include/cub/) — NOT rogue 12.8+/13.x!
-    if not (PY311_ENV / "targets/x86_64-linux/include/cub/cub.cuh").exists():
+    # Ensure exact CUDA 12.4 headers across cccl, cublas, cusolver, cudart (prevents CUDA 13 cudaEmulationStrategy errors!)
+    cccl_ok = (PY311_ENV / "targets/x86_64-linux/include/cub/cub.cuh").exists()
+    cublas_h = PY311_ENV / "targets/x86_64-linux/include/cublas_api.h"
+    cublas_bad = cublas_h.exists() and ("cudaEmulationStrategy" in cublas_h.read_text(errors="ignore"))
+    if (not cccl_ok) or cublas_bad:
         run_cmd(
-            f'{MM} install -y -p {PY311_ENV} -c nvidia "cuda-cccl=12.4.*" "cuda-cudart-dev=12.4.*" "cuda-nvcc=12.4.*"',
+            f'{MM} install -y -p {PY311_ENV} -c nvidia '
+            '"cuda-cccl=12.4.*" "cuda-cudart-dev=12.4.*" "cuda-nvcc=12.4.*" '
+            '"libcublas-dev=12.4.*" "libcusolver-dev=12.4.*" "libcusparse-dev=12.4.*"',
             env,
         )
+        # Clear any poisoned JIT extension cache from earlier mismatched headers
+        subprocess.run("rm -rf /root/.cache/torch_extensions/py311_cu124/nvdiffrast_plugin", shell=True)
     run_cmd("nvcc --version", env)
 
     # Ensure OpenGL/EGL/GLM headers exist for CUDA rasterizer builds
@@ -241,8 +253,9 @@ def ensure_trellis_sandbox() -> dict[str, str]:
         "sys.path.insert(0, '/content/TRELLIS'); "
         "import torch; assert torch.cuda.is_available(), 'CUDA unavailable'; "
         "sys.modules.setdefault('diffoctreerast', types.ModuleType('diffoctreerast')); "
-        "import spconv, xformers, kaolin, nvdiffrast.torch, "
+        "import spconv, xformers, kaolin, nvdiffrast.torch as dr, "
         "diff_gaussian_rasterization, pymeshlab, trimesh, open3d; "
+        "_ctx = dr.RasterizeCudaContext(); del _ctx; "
         "from trellis.pipelines import TrellisImageTo3DPipeline; "
         "from trellis.utils import postprocessing_utils; "
         "print('SMOKE_TEST_OK:', torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))"
@@ -399,6 +412,9 @@ for idx, item in enumerate(MODELS, 1):
         tb = traceback.format_exc(limit=4)
         print(f"  [FAIL] {name}: {exc}\n{tb}", flush=True)
         failed.append({"name": name, "error": str(exc)[:300]})
+        if len(failed) >= 2 and len(succeeded) == 0:
+            write_status("runner_error", idx, name, succeeded, failed, error="2 consecutive early failures; aborting to save GPU")
+            raise RuntimeError(f"Aborting after 2 consecutive early failures: {exc}")
 
     write_status("sculpting", idx, name, succeeded, failed)
 
