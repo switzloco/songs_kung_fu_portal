@@ -227,6 +227,9 @@ def ensure_trellis_sandbox() -> dict[str, str]:
             env,
         )
 
+    if not has_py311_mod("open3d", env):
+        run_cmd(f"{PIP311} install -q open3d plyfile scikit-image", env)
+
     if not Path("/content/TRELLIS").exists():
         run_cmd(
             "git clone -q --recurse-submodules https://github.com/microsoft/TRELLIS.git /content/TRELLIS",
@@ -234,11 +237,12 @@ def ensure_trellis_sandbox() -> dict[str, str]:
         )
 
     smoke = (
-        "import sys, types; sys.path.insert(0, '/content/TRELLIS'); "
+        "import os, sys, types; os.environ['ATTN_BACKEND']='xformers'; os.environ['SPCONV_ALGO']='auto'; "
+        "sys.path.insert(0, '/content/TRELLIS'); "
         "import torch; assert torch.cuda.is_available(), 'CUDA unavailable'; "
         "sys.modules.setdefault('diffoctreerast', types.ModuleType('diffoctreerast')); "
         "import spconv, xformers, kaolin, nvdiffrast.torch, "
-        "diff_gaussian_rasterization, pymeshlab, trimesh; "
+        "diff_gaussian_rasterization, pymeshlab, trimesh, open3d; "
         "from trellis.pipelines import TrellisImageTo3DPipeline; "
         "from trellis.utils import postprocessing_utils; "
         "print('SMOKE_TEST_OK:', torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))"
