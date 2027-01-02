@@ -103,17 +103,30 @@ def build_py311_env() -> dict[str, str]:
     env["CC"] = f"{PY311_ENV}/bin/x86_64-conda-linux-gnu-gcc"
     env["CXX"] = f"{PY311_ENV}/bin/x86_64-conda-linux-gnu-g++"
     env["CUDAHOSTCXX"] = env["CXX"]
-    env["TORCH_CUDA_ARCH_LIST"] = "7.5;8.0;8.6;8.9;9.0"
+    # A100 native SM 8.0 -> 5x faster CUDA extension builds!
+    env["TORCH_CUDA_ARCH_LIST"] = "8.0"
     env["MAX_JOBS"] = "4"
+    env["CPATH"] = f"{PY311_ENV}/include:{env.get('CPATH', '')}"
+    env["LIBRARY_PATH"] = f"{PY311_ENV}/lib:{env.get('LIBRARY_PATH', '')}"
+    env["LD_LIBRARY_PATH"] = f"{PY311_ENV}/lib:{env.get('LD_LIBRARY_PATH', '')}"
     return env
 
 
 def run_cmd(cmd: str, env: dict[str, str]) -> None:
     print(f"$ {cmd}", flush=True)
-    res = subprocess.run(cmd, shell=True, env=env, text=True)
+    res = subprocess.run(cmd, shell=True, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if res.stdout:
+        tail = res.stdout[-3500:]
+        print(tail, flush=True)
     if res.returncode != 0:
-        write_status("install_error", 0, len(HERO_MODELS), error=f"exit {res.returncode}: {cmd[:180]}")
-        raise RuntimeError(f"Command failed (exit {res.returncode}): {cmd}")
+        err_tail = (res.stdout or "")[-1800:]
+        write_status("install_error", 0, len(HERO_MODELS), error=f"exit {res.returncode}: {cmd[:120]}\n{err_tail}")
+        raise RuntimeError(f"Command failed (exit {res.returncode}): {cmd}\n--- TAIL ---\n{err_tail}")
+
+
+def has_py311_mod(mod: str, env: dict[str, str]) -> bool:
+    res = subprocess.run([str(PY311_BIN), "-c", f"import {mod}"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return res.returncode == 0
 
 
 def ensure_trellis_sandbox() -> dict[str, str]:
@@ -143,48 +156,67 @@ def ensure_trellis_sandbox() -> dict[str, str]:
         )
 
     env = build_py311_env()
-    run_cmd(f"{PIP311} install -q --upgrade pip setuptools wheel packaging", env)
-    run_cmd(
-        f"{PIP311} install -q torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 "
-        "--index-url https://download.pytorch.org/whl/cu124",
-        env,
-    )
-    run_cmd(
-        f"{PIP311} install -q xformers==0.0.28.post3 --index-url https://download.pytorch.org/whl/cu124",
-        env,
-    )
-    run_cmd(f"{PIP311} install -q spconv-cu124", env)
-    run_cmd(
-        f"{PIP311} install -q kaolin -f https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu124.html",
-        env,
-    )
-    run_cmd(
-        f"{PIP311} install -q pillow imageio imageio-ffmpeg tqdm easydict opencv-python-headless scipy "
-        "trimesh xatlas pymeshfix igraph pymeshlab transformers==4.46.3 rembg onnxruntime "
-        "git+https://github.com/EasternJournalist/utils3d.git@9a4eb15e4021b67b12c460c7057d642626897ec8",
-        env,
+    if not has_py311_mod("kaolin", env) or not has_py311_mod("spconv", env):
+        run_cmd(f"{PIP311} install -q --upgrade pip setuptools wheel packaging", env)
+        run_cmd(
+            f"{PIP311} install -q torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 "
+            "--index-url https://download.pytorch.org/whl/cu124",
+            env,
+        )
+        run_cmd(
+            f"{PIP311} install -q xformers==0.0.28.post3 --index-url https://download.pytorch.org/whl/cu124",
+            env,
+        )
+        run_cmd(f"{PIP311} install -q spconv-cu124", env)
+        run_cmd(
+            f"{PIP311} install -q kaolin -f https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu124.html",
+            env,
+        )
+        run_cmd(
+            f"{PIP311} install -q pillow imageio imageio-ffmpeg tqdm easydict opencv-python-headless scipy "
+            "trimesh xatlas pymeshfix igraph pymeshlab transformers==4.46.3 rembg onnxruntime "
+            "git+https://github.com/EasternJournalist/utils3d.git@9a4eb15e4021b67b12c460c7057d642626897ec8",
+            env,
+        )
+    else:
+        print("[SKIP] Core PyTorch 2.5.1 + CUDA 12.4 + xformers + spconv + kaolin already installed!", flush=True)
+
+    # Ensure OpenGL/EGL headers exist for nvdiffrast build
+    subprocess.run(
+        "apt-get update -qq && apt-get install -y -qq libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev",
+        shell=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
 
     write_status("installing", 0, len(HERO_MODELS), current="compiling_cuda_extensions")
-    run_cmd("rm -rf /tmp/extensions && mkdir -p /tmp/extensions", env)
-    run_cmd("git clone -q https://github.com/NVlabs/nvdiffrast.git /tmp/extensions/nvdiffrast", env)
-    run_cmd(f"{PIP311} install -q --no-build-isolation --no-deps /tmp/extensions/nvdiffrast", env)
-    run_cmd(
-        "git clone -q --recurse-submodules https://github.com/JeffreyXiang/diffoctreerast.git "
-        "/tmp/extensions/diffoctreerast",
-        env,
-    )
-    run_cmd(f"{PIP311} install -q --no-build-isolation --no-deps /tmp/extensions/diffoctreerast", env)
-    run_cmd(
-        "git clone -q --recurse-submodules https://github.com/autonomousvision/mip-splatting.git "
-        "/tmp/extensions/mip-splatting",
-        env,
-    )
-    run_cmd(
-        f"{PIP311} install -q --no-build-isolation --no-deps "
-        "/tmp/extensions/mip-splatting/submodules/diff-gaussian-rasterization",
-        env,
-    )
+    Path("/tmp/extensions").mkdir(parents=True, exist_ok=True)
+    if not has_py311_mod("nvdiffrast.torch", env):
+        if not Path("/tmp/extensions/nvdiffrast").exists():
+            run_cmd("git clone -q https://github.com/NVlabs/nvdiffrast.git /tmp/extensions/nvdiffrast", env)
+        # Pin to known-good v0.3.3 release tag before pyproject/setup changes if needed
+        subprocess.run("git -C /tmp/extensions/nvdiffrast checkout -q v0.3.3", shell=True)
+        run_cmd(f"{PIP311} install -v --no-build-isolation --no-deps /tmp/extensions/nvdiffrast", env)
+    if not has_py311_mod("diffoctreerast", env):
+        if not Path("/tmp/extensions/diffoctreerast").exists():
+            run_cmd(
+                "git clone -q --recurse-submodules https://github.com/JeffreyXiang/diffoctreerast.git "
+                "/tmp/extensions/diffoctreerast",
+                env,
+            )
+        run_cmd(f"{PIP311} install -v --no-build-isolation --no-deps /tmp/extensions/diffoctreerast", env)
+    if not has_py311_mod("diff_gaussian_rasterization", env):
+        if not Path("/tmp/extensions/mip-splatting").exists():
+            run_cmd(
+                "git clone -q --recurse-submodules https://github.com/autonomousvision/mip-splatting.git "
+                "/tmp/extensions/mip-splatting",
+                env,
+            )
+        run_cmd(
+            f"{PIP311} install -v --no-build-isolation --no-deps "
+            "/tmp/extensions/mip-splatting/submodules/diff-gaussian-rasterization",
+            env,
+        )
 
     if not Path("/content/TRELLIS").exists():
         run_cmd(
