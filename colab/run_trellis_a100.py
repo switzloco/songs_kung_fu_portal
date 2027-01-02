@@ -106,7 +106,7 @@ def build_py311_env() -> dict[str, str]:
     # A100 native SM 8.0 -> 5x faster CUDA extension builds!
     env["TORCH_CUDA_ARCH_LIST"] = "8.0"
     env["MAX_JOBS"] = "4"
-    inc_paths = f"{PY311_ENV}/targets/x86_64-linux/include:{PY311_ENV}/include:/usr/include"
+    inc_paths = f"{PY311_ENV}/targets/x86_64-linux/include/cccl:{PY311_ENV}/targets/x86_64-linux/include:{PY311_ENV}/include:/usr/include"
     lib_paths = f"{PY311_ENV}/targets/x86_64-linux/lib:{PY311_ENV}/lib"
     env["CPATH"] = f"{inc_paths}:{env.get('CPATH', '')}"
     env["CPLUS_INCLUDE_PATH"] = f"{inc_paths}:{env.get('CPLUS_INCLUDE_PATH', '')}"
@@ -184,6 +184,12 @@ def ensure_trellis_sandbox() -> dict[str, str]:
         )
     else:
         print("[SKIP] Core PyTorch 2.5.1 + CUDA 12.4 + xformers + spconv + kaolin already installed!", flush=True)
+
+    # Ensure cuda-cccl (cub/cub.cuh + cuda/std/type_traits) is installed inside /content/trellis_py311
+    if not (PY311_ENV / "targets/x86_64-linux/include/cub/cub.cuh").exists() and not (
+        PY311_ENV / "targets/x86_64-linux/include/cccl/cub/cub.cuh"
+    ).exists():
+        run_cmd(f"{MM} install -y -p {PY311_ENV} -c nvidia -c conda-forge cuda-cccl=12.4", env)
 
     # Ensure OpenGL/EGL/GLM headers exist for CUDA rasterizer builds
     subprocess.run(
