@@ -1,4 +1,4 @@
-"""Zero-fail A100 Stage 2 + Stage 3 TRELLIS 3D Mesh Factory runner.
+"""Zero-fail A100 Stage 2 + Stage 3 TRELLIS 3D Mesh Factory runner (up to 500 models).
 
 Designed to run inside the existing connected Colab A100 tab (`agent-tab-4`)
 right after Stage 1 finishes — NO reload, NO runtime restart:
@@ -6,11 +6,12 @@ right after Stage 1 finishes — NO reload, NO runtime restart:
     !cd /content/songs_kung_fu_portal && git pull -q && python3 colab/run_trellis_a100.py
 
 Creates an isolated Python 3.11 + CUDA 12.4 + GCC 11 micromamba sandbox
-(`/content/trellis_py311`) so spconv / kaolin / nvdiffrast / diffoctreerast /
+(`/content/trellis_py311`) so spconv / kaolin / nvdiffrast /
 diff-gaussian-rasterization compile and run cleanly on Colab even when the
 host kernel is Python 3.13 + CUDA 13.x.
 
-Produces for each of the 25 hero models:
+Produces for each queued model (default: 25 hero models + 475 interleaved
+chunky catalog models = 500 total):
   - raw_glb/<name>.glb
   - web_glb/<name>.glb                 (ready for Browser Three.js!)
   - unity_models/<name>.obj + .png     (seam-welded REDLINE Meta Quest format!)
@@ -20,18 +21,20 @@ Produces for each of the 25 hero models:
 
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter, defaultdict
 from pathlib import Path
 
 REPO_DIR = Path("/content/songs_kung_fu_portal")
 OUT_ROOT = Path("/content/drive/MyDrive/SongsKungFu_3D_Factory/portal_ultra_1000")
 CONCEPTS_PREP = OUT_ROOT / "concepts_prep"
+CONCEPTS_RAW = OUT_ROOT / "concepts_raw"
 RAW_GLB = OUT_ROOT / "raw_glb"
 WEB_GLB = OUT_ROOT / "web_glb"
 UNITY_MODELS = OUT_ROOT / "unity_models"
@@ -42,6 +45,30 @@ PY311_BIN = PY311_ENV / "bin" / "python"
 PIP311 = PY311_ENV / "bin" / "pip"
 MM = Path("/content/bin/micromamba")
 SMOKE_FLAG = PY311_ENV / ".trellis_verified"
+
+# Flat/thin assets that reconstruct poorly from a single image are moved to the back
+# of the queue so chunky 3D models always claim the top 500 slots.
+DEPRIORITIZED_PREFIXES: tuple[str, ...] = (
+    "studio_puzzle_mat_tile_",
+    "studio_crash_mat_stack_",
+    "wpn_battle_fan_",
+    "landmark_mirror_virtue_",
+    "landmark_songs_kungfu_",
+    "landmark_gongfu_scroll",
+    "landmark_wushu_giant_",
+    "landmark_lion_dance_",
+    "landmark_open_neon_",
+)
+
+CATEGORY_ORDER: tuple[str, ...] = (
+    "alien_foe",
+    "weapon",
+    "companion_pet",
+    "portal_realm",
+    "pickup_mandarin",
+    "studio_prop",
+    "hero_skin",
+)
 
 # 25 high-impact Browser + Meta Quest 3D Hero Models ordered by game priority
 HERO_MODELS: list[dict] = [
@@ -265,11 +292,101 @@ def ensure_trellis_sandbox() -> dict[str, str]:
     return env
 
 
+def resolve_catalog_path() -> Path:
+    colab_cat = REPO_DIR / "colab" / "songs_kungfu_catalog_1000.json"
+    if colab_cat.exists():
+        return colab_cat
+    return Path(__file__).resolve().parent / "songs_kungfu_catalog_1000.json"
+
+
+def archetype_key(name: str) -> str:
+    if name.startswith(("foe_", "wpn_", "pet_", "realm_", "pickup_", "studio_")):
+        return "_".join(name.split("_")[:3])
+    if name.startswith("hero_"):
+        return "_".join(name.split("_")[:2])
+    return name
+
+
+def build_model_queue(max_models: int = 500, hero_only: bool = False) -> list[dict]:
+    """Build priority queue: 25 hero models first, then round-robin chunky catalog models."""
+    queue: list[dict] = [{**m, "category": m.get("category", "hero_model")} for m in HERO_MODELS]
+    seen: set[str] = {m["name"] for m in queue}
+    if hero_only or max_models <= len(queue):
+        return queue[:max_models]
+
+    cat_path = resolve_catalog_path()
+    if not cat_path.exists():
+        print(f"[WARN] Catalog not found at {cat_path}; using hero models only.", flush=True)
+        return queue
+
+    data = json.loads(cat_path.read_text(encoding="utf-8"))
+    models = data.get("models", [])
+
+    # Partition into chunky priority archetypes and deprioritized flat/thin items
+    buckets: dict[str, dict[str, list[dict]]] = {cat: defaultdict(list) for cat in CATEGORY_ORDER}
+    deprioritized: list[dict] = []
+
+    for m in models:
+        name = m.get("name", "")
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        cat = m.get("category", "studio_prop")
+        faces = max(4000, min(20000, int(m.get("faces", 10000))))
+        entry = {
+            "name": name,
+            "mode": m.get("mode", "box"),
+            "faces": faces,
+            "tex": 2048 if "boss" in name else 1024,
+            "yaw": 0,
+            "category": cat,
+        }
+        if name.startswith(DEPRIORITIZED_PREFIXES):
+            deprioritized.append(entry)
+        else:
+            if cat not in buckets:
+                buckets[cat] = defaultdict(list)
+            buckets[cat][archetype_key(name)].append(entry)
+
+    # Order archetypes across categories in priority order
+    ordered_groups: list[list[dict]] = []
+    for cat in CATEGORY_ORDER:
+        for arch_items in buckets.get(cat, {}).values():
+            ordered_groups.append(arch_items)
+    for cat, arch_map in buckets.items():
+        if cat not in CATEGORY_ORDER:
+            for arch_items in arch_map.values():
+                ordered_groups.append(arch_items)
+
+    # Round-robin interleave: 1 variant from each archetype per pass
+    pass_idx = 0
+    while len(queue) < max_models:
+        added = False
+        for grp in ordered_groups:
+            if pass_idx < len(grp):
+                queue.append(grp[pass_idx])
+                added = True
+                if len(queue) >= max_models:
+                    break
+        if not added:
+            break
+        pass_idx += 1
+
+    # Only fill with deprioritized flat/thin items if chunky pool is exhausted
+    for entry in deprioritized:
+        if len(queue) >= max_models:
+            break
+        queue.append(entry)
+
+    return queue
+
+
 def resolve_input_image(name: str) -> Path | None:
-    """Priority: clean repo sprite cutout -> Drive concepts_prep -> repo concepts."""
+    """Priority: clean repo sprite cutout -> Drive concepts_prep -> concepts_raw -> repo concepts."""
     candidates = [
         REPO_DIR / "public" / "assets" / "sprites" / f"{name}_cutout.png",
         CONCEPTS_PREP / f"{name}.png",
+        CONCEPTS_RAW / f"{name}.png",
         REPO_DIR / "public" / "assets" / "concepts" / f"{name}.png",
     ]
     for p in candidates:
@@ -280,16 +397,19 @@ def resolve_input_image(name: str) -> Path | None:
 
 RUNNER_PY = r'''
 import datetime as dt
+import gc
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 import traceback
 import types
 from pathlib import Path
 
 import numpy as np
+import torch
 from PIL import Image
 
 job = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
@@ -313,14 +433,41 @@ PROC_SCRIPT = Path(job["proc_script"])
 STATUS_PATH = OUT_ROOT / "trellis_status.json"
 MODELS = job["models"]
 
-def write_status(stage, done, current="", succeeded=None, failed=None, error=""):
+_REMBG_SESSION = None
+_REMBG_FAILED = False
+
+def get_rembg_session():
+    global _REMBG_SESSION, _REMBG_FAILED
+    if _REMBG_SESSION is not None:
+        return _REMBG_SESSION
+    if _REMBG_FAILED:
+        return None
+    try:
+        from rembg import new_session
+        print("  [REMBG] Pre-loading u2net session...", flush=True)
+        _REMBG_SESSION = new_session("u2net")
+        return _REMBG_SESSION
+    except Exception as exc:
+        print(f"  [WARN] Could not initialize rembg u2net session: {exc}", flush=True)
+        _REMBG_FAILED = True
+        return None
+
+def write_status(stage, done, current="", succeeded=None, failed=None, error="", avg_sec=0.0):
+    succ = succeeded or []
+    fail = failed or []
+    remaining = max(0, len(MODELS) - int(done))
+    eta_min = round((remaining * avg_sec) / 60.0, 1) if avg_sec > 0 else 0.0
     payload = {
         "stage": stage,
         "done": int(done),
         "total": len(MODELS),
         "current": current,
-        "succeeded": succeeded or [],
-        "failed": failed or [],
+        "succeeded_count": len(succ),
+        "failed_count": len(fail),
+        "avg_sec_per_model": round(avg_sec, 1),
+        "eta_min": eta_min,
+        "succeeded": succ,
+        "failed": fail,
         "error": error,
         "updated_utc": dt.datetime.utcnow().isoformat() + "Z",
     }
@@ -329,14 +476,32 @@ def write_status(stage, done, current="", succeeded=None, failed=None, error="")
 def ensure_clean_rgba(path: Path) -> Image.Image:
     im = Image.open(path).convert("RGBA")
     arr = np.asarray(im)
-    transparent_ratio = float((arr[:, :, 3] < 20).mean())
-    if transparent_ratio < 0.08:
-        print(f"  [REMBG] {path.name} has low transparency ({transparent_ratio:.2%}) -> stripping bg", flush=True)
-        try:
-            from rembg import remove
-            im = remove(im).convert("RGBA")
-        except Exception as exc:
-            print(f"  [WARN] rembg fallback for {path.name}: {exc}", flush=True)
+    alpha = arr[:, :, 3]
+    transparent_ratio = float((alpha < 20).mean())
+    h, w = alpha.shape
+    pad = max(1, min(4, h // 16, w // 16))
+    corners = [
+        int(alpha[pad, pad]),
+        int(alpha[pad, w - 1 - pad]),
+        int(alpha[h - 1 - pad, pad]),
+        int(alpha[h - 1 - pad, w - 1 - pad]),
+    ]
+    opaque_corners = sum(1 for c in corners if c > 200)
+    if transparent_ratio < 0.12 or opaque_corners >= 3:
+        print(
+            f"  [REMBG] {path.name} (trans={transparent_ratio:.2%}, opaque_corners={opaque_corners}/4) -> stripping bg",
+            flush=True,
+        )
+        sess = get_rembg_session()
+        stripped = False
+        if sess is not None:
+            try:
+                from rembg import remove
+                im = remove(im, session=sess).convert("RGBA")
+                stripped = True
+            except Exception as exc:
+                print(f"  [WARN] rembg session failed for {path.name}: {exc}", flush=True)
+        if not stripped:
             rgb = arr[:, :, :3]
             white = (rgb[:, :, 0] > 236) & (rgb[:, :, 1] > 236) & (rgb[:, :, 2] > 236)
             arr = arr.copy()
@@ -345,9 +510,9 @@ def ensure_clean_rgba(path: Path) -> Image.Image:
     bbox = im.getbbox()
     if bbox:
         crop = im.crop(bbox)
-        w, h = crop.size
-        sc = min(900.0 / max(1, w), 900.0 / max(1, h))
-        nw, nh = max(1, int(round(w * sc))), max(1, int(round(h * sc)))
+        cw, ch = crop.size
+        sc = min(900.0 / max(1, cw), 900.0 / max(1, ch))
+        nw, nh = max(1, int(round(cw * sc))), max(1, int(round(ch * sc)))
         resized = crop.resize((nw, nh), Image.Resampling.LANCZOS)
         canvas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
         canvas.paste(resized, ((1024 - nw) // 2, (1024 - nh) // 2), resized)
@@ -362,14 +527,27 @@ print("TRELLIS pipeline ready!", flush=True)
 
 succeeded = []
 failed = []
+newly_sculpted = 0
+sculpt_times = []
+
 for idx, item in enumerate(MODELS, 1):
     name = item["name"]
     raw_path = RAW_GLB / f"{name}.glb"
     web_path = WEB_GLB / f"{name}.glb"
     obj_path = UNITY_MODELS / f"{name}.obj"
-    write_status("sculpting", idx - 1, name, succeeded, failed)
+
+    # Fast resume: skip immediately when all three outputs already exist
+    if raw_path.exists() and web_path.exists() and obj_path.exists():
+        print(f"[{idx}/{len(MODELS)}] Skipping complete {name}", flush=True)
+        succeeded.append(name)
+        continue
+
+    avg_sec = (sum(sculpt_times) / len(sculpt_times)) if sculpt_times else 0.0
+    write_status("sculpting", idx - 1, name, succeeded, failed, avg_sec=avg_sec)
+    t0 = time.time()
 
     try:
+        did_sculpt = False
         if not raw_path.exists():
             src = Path(item["input_path"])
             img = ensure_clean_rgba(src)
@@ -378,8 +556,8 @@ for idx, item in enumerate(MODELS, 1):
                 img,
                 seed=42,
                 formats=["gaussian", "mesh"],
-                sparse_structure_sampler_params={"steps": 14, "cfg_strength": 7.5},
-                slat_sampler_params={"steps": 14, "cfg_strength": 3.0},
+                sparse_structure_sampler_params={"steps": 12, "cfg_strength": 7.5},
+                slat_sampler_params={"steps": 12, "cfg_strength": 3.0},
             )
             glb = postprocessing_utils.to_glb(
                 outputs["gaussian"][0],
@@ -388,12 +566,15 @@ for idx, item in enumerate(MODELS, 1):
                 texture_size=int(item["tex"]),
             )
             glb.export(str(raw_path))
+            del outputs, glb
+            did_sculpt = True
             print(f"  [GLB OK] {raw_path.name} ({raw_path.stat().st_size // 1024} KB)", flush=True)
         else:
-            print(f"[{idx}/{len(MODELS)}] Skipping existing {raw_path.name}", flush=True)
+            print(f"[{idx}/{len(MODELS)}] Resuming export for existing {raw_path.name}", flush=True)
 
         WEB_GLB.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(raw_path, web_path)
+        if not web_path.exists():
+            shutil.copy2(raw_path, web_path)
 
         if not obj_path.exists() and PROC_SCRIPT.exists():
             subprocess.check_call([
@@ -407,35 +588,75 @@ for idx, item in enumerate(MODELS, 1):
             print(f"  [OBJ OK] {obj_path.name}", flush=True)
 
         succeeded.append(name)
+        if did_sculpt:
+            newly_sculpted += 1
+            elapsed = time.time() - t0
+            sculpt_times.append(elapsed)
+            print(f"  [TIME] {elapsed:.1f}s (avg {sum(sculpt_times)/len(sculpt_times):.1f}s)", flush=True)
+            if newly_sculpted % 10 == 0:
+                gc.collect()
+                torch.cuda.empty_cache()
     except Exception as exc:
         tb = traceback.format_exc(limit=4)
         print(f"  [FAIL] {name}: {exc}\n{tb}", flush=True)
         failed.append({"name": name, "error": str(exc)[:300]})
-        if len(failed) >= 2 and len(succeeded) == 0:
-            write_status("runner_error", idx, name, succeeded, failed, error="2 consecutive early failures; aborting to save GPU")
-            raise RuntimeError(f"Aborting after 2 consecutive early failures: {exc}")
+        if len(failed) >= 5 and newly_sculpted == 0:
+            avg_sec = (sum(sculpt_times) / len(sculpt_times)) if sculpt_times else 0.0
+            write_status(
+                "runner_error",
+                idx,
+                name,
+                succeeded,
+                failed,
+                error="5 consecutive early failures with 0 newly sculpted; aborting to save GPU",
+                avg_sec=avg_sec,
+            )
+            raise RuntimeError(f"Aborting after 5 consecutive early failures: {exc}")
 
-    write_status("sculpting", idx, name, succeeded, failed)
+    avg_sec = (sum(sculpt_times) / len(sculpt_times)) if sculpt_times else 0.0
+    write_status("sculpting", idx, name, succeeded, failed, avg_sec=avg_sec)
 
-write_status("complete", len(MODELS), "", succeeded, failed)
-print(f"ALL DONE! Succeeded: {len(succeeded)}/{len(MODELS)} | Failed: {len(failed)}", flush=True)
+avg_sec = (sum(sculpt_times) / len(sculpt_times)) if sculpt_times else 0.0
+write_status("complete", len(MODELS), "", succeeded, failed, avg_sec=avg_sec)
+print(
+    f"ALL DONE! Succeeded: {len(succeeded)}/{len(MODELS)} (new: {newly_sculpted}) | Failed: {len(failed)} | Avg: {avg_sec:.1f}s",
+    flush=True,
+)
 '''
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description="Scale TRELLIS 3D factory on Colab A100.")
+    ap.add_argument("--max-models", type=int, default=500, help="Maximum total models to queue (default: 500).")
+    ap.add_argument("--hero-only", action="store_true", help="Queue only the 25 hero models.")
+    ap.add_argument("--dry-run", action="store_true", help="Print resolved queue summary and exit without touching Colab/CUDA.")
+    args = ap.parse_args()
+
+    queue = build_model_queue(max_models=args.max_models, hero_only=args.hero_only)
+    if args.dry_run:
+        cat_counts = Counter(m.get("category", "unknown") for m in queue)
+        flat_hits = [m["name"] for m in queue if m["name"].startswith(DEPRIORITIZED_PREFIXES)]
+        print(f"DRY RUN: queued {len(queue)} models (hero_only={args.hero_only}, max_models={args.max_models})")
+        print(f"Categories: {dict(cat_counts)}")
+        print(f"Deprioritized flat/thin items in queue: {len(flat_hits)} {flat_hits[:10]}")
+        print("--- First 60 entries ---")
+        for i, m in enumerate(queue[:60], 1):
+            print(f"{i:3d}. [{m.get('category', ''):15s}] {m['name']} (mode={m['mode']}, faces={m['faces']}, tex={m['tex']})")
+        return
+
     if not REPO_DIR.exists():
         raise RuntimeError(f"Missing {REPO_DIR}; run Cell 3 first.")
     env = ensure_trellis_sandbox()
 
     resolved = []
-    for item in HERO_MODELS:
+    for item in queue:
         src = resolve_input_image(item["name"])
         if src is None:
             print(f"[SKIP MISSING] {item['name']}", flush=True)
             continue
         resolved.append({**item, "input_path": str(src)})
 
-    print(f"Queued {len(resolved)}/{len(HERO_MODELS)} hero models for A100 TRELLIS sculpting.", flush=True)
+    print(f"Queued {len(resolved)}/{len(queue)} models for A100 TRELLIS sculpting.", flush=True)
     if not resolved:
         write_status("complete", 0, 0, error="No input images found")
         return
