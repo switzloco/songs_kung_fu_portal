@@ -227,8 +227,8 @@ def ensure_trellis_sandbox() -> dict[str, str]:
             env,
         )
 
-    if not has_py311_mod("open3d", env):
-        run_cmd(f"{PIP311} install -q open3d plyfile scikit-image", env)
+    if not has_py311_mod("open3d", env) or not has_py311_mod("pyvista", env):
+        run_cmd(f"{PIP311} install -q open3d plyfile scikit-image pyvista", env)
 
     if not Path("/content/TRELLIS").exists():
         run_cmd(
